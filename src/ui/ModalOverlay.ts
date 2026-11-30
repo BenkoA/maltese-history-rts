@@ -2,7 +2,7 @@ import { HERITAGE_CODEX } from '../data/codex';
 import { LicenseManager } from '../services/LicenseManager';
 import { SaveManager } from '../services/SaveManager';
 import { FeedbackManager } from '../systems/FeedbackManager';
-import type { ActiveMissionSnapshot, CodexCard } from '../types/game';
+import type { ActiveMissionSnapshot, CodexCard, MissionMetadata } from '../types/game';
 
 function getModalRoot(): HTMLElement {
   const el = document.getElementById('modal-root');
@@ -170,6 +170,58 @@ export const ModalOverlay = {
       SaveManager.clearActiveMission();
       this.close();
       onStartFresh();
+    });
+  },
+
+  showMissionBriefingModal(
+    mission: MissionMetadata,
+    isPlayable: boolean,
+    onStart: () => void,
+  ): void {
+    const tasksHtml = mission.starLabels
+      .map(
+        (label, idx) =>
+          `<div style="margin-bottom:6px;">${idx === 0 ? '🎯' : '⭐'} <span>${label}</span></div>`,
+      )
+      .join('');
+
+    const root = getModalRoot();
+    root.innerHTML = `
+      <div class="malta-backdrop" data-testid="mission-briefing-modal">
+        <div class="malta-modal">
+          <h2>${mission.title}</h2>
+          <p style="color:#e6b84c;font-weight:700;margin-bottom:6px;">${mission.era} · ${mission.location}</p>
+          <p>${mission.shortHook}</p>
+          <div class="malta-codex-card">
+            <h3>Your Mission Tasks</h3>
+            ${tasksHtml}
+          </div>
+          ${
+            isPlayable
+              ? ''
+              : '<p style="color:#a7f3d0;">Coming in Phase 2! Play Mission 1 now to raise the Megalithic Temple.</p>'
+          }
+          <div class="malta-btn-row">
+            ${
+              isPlayable
+                ? '<button class="malta-btn malta-btn-primary" id="btn-start-mission">Start Mission</button>'
+                : ''
+            }
+            <button class="malta-btn malta-btn-secondary" id="btn-cancel-mission">Back to Map</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-start-mission')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      this.close();
+      onStart();
+    });
+
+    document.getElementById('btn-cancel-mission')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      this.close();
     });
   },
 

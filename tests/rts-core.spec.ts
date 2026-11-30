@@ -44,8 +44,14 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     await page.locator('#btn-close-checkout').click();
     await expect(page.getByTestId('unlock-checkout-modal')).toHaveCount(0);
 
-    // 3. Tap Mission 1 pin (free) at 0.62 * 844, 0.72 * 390 to launch BattleScene in Explorer Mode
+    // 3. Tap Mission 1 pin (free) at 0.62 * 844, 0.72 * 390 -> Mission Briefing modal -> Start Mission
     await page.touchscreen.tap(844 * 0.62, 390 * 0.72);
+    const briefingModal = page.getByTestId('mission-briefing-modal');
+    await expect(briefingModal).toBeVisible();
+    await expect(briefingModal).toContainText('Your Mission Tasks');
+    await page.locator('#btn-start-mission').click();
+    await expect(briefingModal).toHaveCount(0);
+
     await page.waitForFunction(() => {
       const game = (window as unknown as { __CHRONICLES_GAME__?: { scene: { isActive: (k: string) => boolean } } }).__CHRONICLES_GAME__;
       return Boolean(game && game.scene.isActive('BattleScene') && game.scene.isActive('HudScene'));

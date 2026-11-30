@@ -1,0 +1,215 @@
+{
+  "frames": {
+    "knight_hospitaller_01": {
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 184,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 184,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 184,
+        "h": 256
+      }
+    },
+    "maltese_builder_01": {
+      "frame": {
+        "x": 188,
+        "y": 2,
+        "w": 154,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 154,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 154,
+        "h": 256
+      }
+    },
+    "pastizzerija_01": {
+      "frame": {
+        "x": 344,
+        "y": 2,
+        "w": 223,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 223,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 223,
+        "h": 256
+      }
+    },
+    "torri_watchtower_01": {
+      "frame": {
+        "x": 569,
+        "y": 2,
+        "w": 220,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 220,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 256
+      }
+    },
+    "limestone_quarry_01": {
+      "frame": {
+        "x": 2,
+        "y": 260,
+        "w": 256,
+        "h": 239
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 239
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 239
+      }
+    },
+    "mdina_gate_01": {
+      "frame": {
+        "x": 260,
+        "y": 260,
+        "w": 256,
+        "h": 239
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 239
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 239
+      }
+    },
+    "hajt_sejjieh_01": {
+      "frame": {
+        "x": 518,
+        "y": 260,
+        "w": 256,
+        "h": 228
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 228
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 228
+      }
+    },
+    "olive_grove_01": {
+      "frame": {
+        "x": 2,
+        "y": 501,
+        "w": 256,
+        "h": 218
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 218
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 218
+      }
+    },
+    "luzzu_boat_01": {
+      "frame": {
+        "x": 260,
+        "y": 501,
+        "w": 256,
+        "h": 183
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 183
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 183
+      }
+    },
+    "megalith_temple_01": {
+      "frame": {
+        "x": 518,
+        "y": 501,
+        "w": 256,
+        "h": 165
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 165
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 165
+      }
+    }
+  },
+  "meta": {
+    "app": "Chronicles of Malta Sprite Packer",
+    "version": "1.0",
+    "image": "malta_atlas.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 791,
+      "h": 721
+    },
+    "scale": "1"
+  }
+}

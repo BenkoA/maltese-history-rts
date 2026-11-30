@@ -45,6 +45,7 @@ def clean_watercolor_background(
     img: Image.Image,
     threshold: int = 236,
     feather_radius: int = 1,
+    max_size: int = 256,
 ) -> Image.Image:
     """
     Remove edge-connected near-white paper background via BFS floodfill
@@ -120,6 +121,11 @@ def clean_watercolor_background(
     bbox = rgba.getbbox()
     if bbox:
         rgba = rgba.crop(bbox)
+
+    # Downscale oversized sprites while preserving aspect ratio (4x retina for 48-64px game tiles)
+    if max_size > 0 and max(rgba.width, rgba.height) > max_size:
+        rgba.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+
     return rgba
 
 
@@ -183,6 +189,7 @@ def build_atlas(
     output_dir: Path,
     padding: int = 2,
     threshold: int = 236,
+    max_size: int = 256,
 ) -> None:
     """Process all PNG sprites in `input_dir` and write Phaser 3 atlas files."""
     if not input_dir.exists():
@@ -199,7 +206,11 @@ def build_atlas(
     for path in png_files:
         rel_stem = path.relative_to(input_dir).with_suffix("").as_posix()
         with Image.open(path) as raw_img:
-            cleaned = clean_watercolor_background(raw_img, threshold=threshold)
+            cleaned = clean_watercolor_background(
+                raw_img,
+                threshold=threshold,
+                max_size=max_size,
+            )
             cleaned_frames.append((rel_stem, cleaned))
             print(f"  Cleaned '{rel_stem}' -> {cleaned.width}x{cleaned.height}")
 
@@ -231,6 +242,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=Path("public/assets"), help="Output directory for atlas")
     parser.add_argument("--padding", type=int, default=2, help="Pixel padding between frames")
     parser.add_argument("--threshold", type=int, default=236, help="Luminance threshold for paper removal")
+    parser.add_argument("--max-size", type=int, default=256, help="Max width/height per sprite in px (0 = no resize)")
     args = parser.parse_args()
 
     build_atlas(
@@ -238,6 +250,7 @@ def main() -> None:
         output_dir=args.output,
         padding=args.padding,
         threshold=args.threshold,
+        max_size=args.max_size,
     )
 
 

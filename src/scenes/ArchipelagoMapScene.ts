@@ -7,7 +7,6 @@ import { ModalOverlay } from '../ui/ModalOverlay';
 
 export class ArchipelagoMapScene extends Phaser.Scene {
   private mapGraphics!: Phaser.GameObjects.Graphics;
-  private statusText!: Phaser.GameObjects.Text;
   private difficultyBtnText!: Phaser.GameObjects.Text;
   private muteBtnText!: Phaser.GameObjects.Text;
 
@@ -35,7 +34,7 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       .setDepth(21);
 
     const relics = SaveManager.getRelicCount();
-    this.statusText = this.add
+    this.add
       .text(width / 2, 16, `${relics.found} / ${relics.total} Maltese Relics Found`, {
         fontSize: '14px',
         fontStyle: 'bold',
@@ -254,11 +253,9 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       pin.on('pointerdown', () => {
         if (unlocked) {
           FeedbackManager.play('tap');
-          if (mission.id === 1) {
-            this.scene.start('BattleScene', { missionId: 1, resume: false });
-          } else {
-            this.showComingSoonToast(mission.title);
-          }
+          ModalOverlay.showMissionBriefingModal(mission, mission.id === 1, () => {
+            this.scene.start('BattleScene', { missionId: mission.id, resume: false });
+          });
         } else {
           FeedbackManager.play('locked');
           ModalOverlay.showParentGate(mission.title, () => {
@@ -300,9 +297,5 @@ export class ArchipelagoMapScene extends Phaser.Scene {
         () => this.scene.restart(),
       );
     });
-  }
-
-  private showComingSoonToast(title: string): void {
-    this.statusText.setText(`${title} — Unlocked! Play Mission 1 in Phase 1.`);
   }
 }

@@ -35,16 +35,16 @@ export const PASTIZZI_BATCH_PROVISIONS = 25;
 export const PASTIZZI_TARGET_BATCHES = 8;
 
 export const FRAME_KEYS = {
-  builder: 'units/builder',
-  luzzu: 'units/luzzu',
-  militia: 'units/militia',
+  builder: 'maltese_builder_01',
+  luzzu: 'luzzu_boat_01',
+  militia: 'knight_hospitaller_01',
   raider: 'units/raider',
-  quarry: 'nodes/quarry',
-  olive_tree: 'nodes/olive_tree',
+  quarry: 'limestone_quarry_01',
+  olive_tree: 'olive_grove_01',
   fish_shoal: 'nodes/fish_shoal',
-  camp: 'buildings/camp',
-  pastizzerija: 'buildings/pastizzerija',
-  rubble_wall: 'buildings/rubble_wall',
-  torri: 'buildings/torri',
-  megalith_temple: 'buildings/megalith_temple',
+  camp: 'mdina_gate_01',
+  pastizzerija: 'pastizzerija_01',
+  rubble_wall: 'hajt_sejjieh_01',
+  torri: 'torri_watchtower_01',
+  megalith_temple: 'megalith_temple_01',
 } as const;
