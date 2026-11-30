@@ -1,3 +1,5 @@
+import type { DoctrineId } from '../data/progression';
+
 export type ResourceType = 'limestone' | 'provisions' | 'timber';
 
 export type DifficultyMode = 'explorer' | 'commander';
@@ -77,16 +79,31 @@ export interface SavedNodeState {
 export interface ActiveMissionSnapshot {
   missionId: number;
   difficulty: DifficultyMode;
+  doctrine?: DoctrineId;
+  grandMaster?: boolean;
   elapsedSeconds: number;
   resources: ResourceBag;
   pastizziBaked: number;
   templeProgress: number; // 0..100
   luzzuDamaged: boolean;
   onboardingCompleted: boolean;
+  stats?: {
+    limestoneGathered: number;
+    timberGathered: number;
+    provisionsGathered: number;
+    structuresBuilt: number;
+  };
   units: SavedUnitState[];
   buildings: SavedBuildingState[];
   nodes: SavedNodeState[];
   savedAt: number;
+}
+
+export interface DailyQuestState {
+  dateKey: string;
+  questId: string;
+  progress: number;
+  completed: boolean;
 }
 
 export interface CampaignSaveData {
@@ -95,5 +112,7 @@ export interface CampaignSaveData {
   muted: boolean;
   starsByMission: Record<number, number>;
   unlockedCodexIds: string[];
+  unlockedBadgeIds: string[];
+  dailyQuest: DailyQuestState | null;
   activeMission: ActiveMissionSnapshot | null;
 }

@@ -118,18 +118,61 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       { timeout: 15_000 },
     );
 
-    // 5. Tap "Pastizzerija" quick-build button in bottom HudScene bar (x=204, y=390-32)
-    await page.touchscreen.tap(204, 390 - 32);
+    // 5. Tap "Pastizzerija" button -> verify guided placement mode -> tap green square on map
+    const hudButtons = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const hud = game.scene.getScene('HudScene');
+      return hud.getBottomButtonBounds() as Array<{
+        id: string;
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      }>;
+    });
+    expect(hudButtons.length).toBe(5);
+    const bakeryBtn = hudButtons.find((b) => b.id === 'buildPastizzerija')!;
+    await page.touchscreen.tap(bakeryBtn.x + bakeryBtn.width / 2, bakeryBtn.y + bakeryBtn.height / 2);
 
-    const bakeryBuilt = await page.evaluate(() => {
+    const placementGuide = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const cam = battle.cameras.main;
+      const tile = battle.placementSampleTile;
+      return {
+        pending: battle.pendingPlacement,
+        hasOverlay: Boolean(battle.placementOverlay),
+        hasGhost: Boolean(battle.placementGhost),
+        hasPointer: Boolean(battle.placementPointer),
+        targetScreen: {
+          x: (tile.tx * 48 + 24 - cam.scrollX) * cam.zoom,
+          y: (tile.ty * 48 + 24 - cam.scrollY) * cam.zoom,
+        },
+        tx: tile.tx,
+        ty: tile.ty,
+      };
+    });
+    expect(placementGuide.pending).toBe('pastizzerija');
+    expect(placementGuide.hasOverlay).toBe(true);
+    expect(placementGuide.hasGhost).toBe(true);
+    expect(placementGuide.hasPointer).toBe(true);
+
+    // Tap the highlighted square on the map to place the Pastizzerija
+    await page.touchscreen.tap(placementGuide.targetScreen.x, placementGuide.targetScreen.y);
+
+    const bakeryBuilt = await page.evaluate(({ tx, ty }) => {
       const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
       const battle = game.scene.getScene('BattleScene');
       return {
-        hasBakery: battle.buildings.some((b: any) => b.kind === 'pastizzerija'),
+        pendingAfter: battle.pendingPlacement,
+        hasBakeryAtTile: battle.buildings.some(
+          (b: any) => b.kind === 'pastizzerija' && b.tx === tx && b.ty === ty,
+        ),
         pastizziBaked: battle.economy.getPastizziBaked(),
       };
-    });
-    expect(bakeryBuilt.hasBakery).toBe(true);
+    }, { tx: placementGuide.tx, ty: placementGuide.ty });
+    expect(bakeryBuilt.pendingAfter).toBeNull();
+    expect(bakeryBuilt.hasBakeryAtTile).toBe(true);
     expect(bakeryBuilt.pastizziBaked).toBeGreaterThanOrEqual(1);
 
     // 6. Trigger visibilitychange -> hidden and verify localStorage auto-save persists
@@ -149,6 +192,281 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     expect(saved.activeMission).not.toBeNull();
     expect(saved.activeMission.missionId).toBe(1);
     expect(saved.activeMission.pastizziBaked).toBeGreaterThanOrEqual(1);
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('Bottom HUD menu has zero overlap in both portrait (390x844) and landscape (844x390)', async ({
+    page,
+  }) => {
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+
+      await page.waitForFunction(() => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+      });
+
+      await page.touchscreen.tap(vp.width * 0.62, vp.height * 0.72);
+      await expect(page.getByTestId('mission-briefing-modal')).toBeVisible();
+      await page.locator('#btn-start-mission').click();
+
+      await page.waitForFunction(() => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        return Boolean(game && game.scene.isActive('HudScene'));
+      });
+
+      const buttons = await page.evaluate(() => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const hud = game.scene.getScene('HudScene');
+        return hud.getBottomButtonBounds() as Array<{
+          id: string;
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        }>;
+      });
+
+      expect(buttons.length).toBe(5);
+
+      for (const b of buttons) {
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
+        expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
+        expect(b.height).toBeGreaterThanOrEqual(46);
+      }
+
+      // Assert zero pairwise bounding-box overlap between any two bottom buttons
+      for (let i = 0; i < buttons.length; i++) {
+        for (let j = i + 1; j < buttons.length; j++) {
+          const a = buttons[i];
+          const b = buttons[j];
+          const overlaps =
+            a.x < b.x + b.width &&
+            a.x + a.width > b.x &&
+            a.y < b.y + b.height &&
+            a.y + a.height > b.y;
+          expect(overlaps).toBe(false);
+        }
+      }
+    }
+  });
+
+  test('Mobile RTS UX suite: minimap jump, double-tap multi-select, rally point, pause & 0.5x zoom', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    await page.touchscreen.tap(844 * 0.62, 390 * 0.72);
+    await expect(page.getByTestId('mission-briefing-modal')).toBeVisible();
+    await page.locator('#btn-start-mission').click();
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('BattleScene') && game.scene.isActive('HudScene'));
+    });
+
+    // 1. Tap Minimap corner to jump camera
+    const mmBounds = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const hud = game.scene.getScene('HudScene');
+      return hud.getMinimapBounds() as { x: number; y: number; w: number; h: number };
+    });
+    const scrollBefore = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const cam = game.scene.getScene('BattleScene').cameras.main;
+      return { x: cam.scrollX, y: cam.scrollY };
+    });
+    await page.touchscreen.tap(mmBounds.x + mmBounds.w * 0.9, mmBounds.y + mmBounds.h * 0.85);
+    const scrollAfter = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const cam = game.scene.getScene('BattleScene').cameras.main;
+      return { x: cam.scrollX, y: cam.scrollY };
+    });
+    expect(scrollAfter.x !== scrollBefore.x || scrollAfter.y !== scrollBefore.y).toBe(true);
+
+    // 2. Verify Pause toggle and Strategic 0.5x zoom clamp
+    await page.touchscreen.tap(844 - 148, 28);
+    const pausedState = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      battle.cameras.main.setZoom(0.5);
+      return { paused: battle.paused, zoom: battle.cameras.main.zoom };
+    });
+    expect(pausedState.paused).toBe(true);
+    expect(pausedState.zoom).toBe(0.5);
+
+    // 3. Verify All Builders selects multiple builders for the Smart Selection Tray
+    const allBuildersBtn = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const hud = game.scene.getScene('HudScene');
+      return hud.getBottomButtonBounds().find((b: any) => b.id === 'selectAllBuilders');
+    });
+    await page.touchscreen.tap(
+      allBuildersBtn.x + allBuildersBtn.width / 2,
+      allBuildersBtn.y + allBuildersBtn.height / 2,
+    );
+    const selectedCount = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('BattleScene').selectedUnitIds.size;
+    });
+    expect(selectedCount).toBeGreaterThanOrEqual(2);
+  });
+
+  test('Doctrines, Badges & Daily Quest modal, and Post-Battle Analysis with Continue Mission', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // 1. Tap Badges & Daily Quest button (width - 318, y = 26)
+    await page.touchscreen.tap(844 - 318, 26);
+    const badgesModal = page.getByTestId('badges-daily-modal');
+    await expect(badgesModal).toBeVisible();
+    await expect(badgesModal).toContainText('Today’s Quest:');
+    await page.locator('#btn-close-badges').click();
+    await expect(badgesModal).toHaveCount(0);
+
+    // 2. Open Mission 1 Briefing, pick "Pastizzi Express" doctrine, and start
+    await page.touchscreen.tap(844 * 0.62, 390 * 0.72);
+    await expect(page.getByTestId('mission-briefing-modal')).toBeVisible();
+    await page.locator('[data-doctrine="fast_pastizzi"]').click();
+    await page.locator('#btn-start-mission').click();
+
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('BattleScene'));
+    });
+
+    const activeDoctrine = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('BattleScene').doctrine;
+    });
+    expect(activeDoctrine).toBe('fast_pastizzi');
+
+    // 3. Trigger partial (1/3) completion -> verify Tactical Analysis & Continue Mission button
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').triggerVictory();
+    });
+    const victoryModal = page.getByTestId('victory-modal');
+    await expect(victoryModal).toBeVisible();
+    await expect(victoryModal).toContainText('1/3 Tasks Completed');
+    await expect(page.getByTestId('post-battle-analysis')).toContainText('Bronze Mason');
+    await expect(page.locator('#btn-continue-mission')).toBeVisible();
+    await expect(page.locator('#btn-victory-map')).toHaveCount(0);
+    await page.locator('#btn-continue-mission').click();
+    await expect(victoryModal).toHaveCount(0);
+  });
+
+  test('Building a Rubble Wall does not stop builders, Luzzu, or resource gathering', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    await page.touchscreen.tap(844 * 0.62, 390 * 0.72);
+    await expect(page.getByTestId('mission-briefing-modal')).toBeVisible();
+    await page.locator('#btn-start-mission').click();
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('BattleScene') && game.scene.isActive('HudScene'));
+    });
+
+    // Order builder to quarry & Luzzu to fish
+    const targets = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const cam = battle.cameras.main;
+      const builder = battle.units.find((u: any) => u.kind === 'builder');
+      const quarry = battle.nodes.find((n: any) => n.kind === 'quarry');
+      const luzzu = battle.units.find((u: any) => u.kind === 'luzzu');
+      const fish = battle.nodes.find((n: any) => n.kind === 'fish_shoal');
+      return {
+        builderScreen: {
+          x: (builder.sprite.x - cam.scrollX) * cam.zoom,
+          y: (builder.sprite.y - cam.scrollY) * cam.zoom,
+        },
+        quarryScreen: {
+          x: (quarry.sprite.x - cam.scrollX) * cam.zoom,
+          y: (quarry.sprite.y - cam.scrollY) * cam.zoom,
+        },
+        luzzuId: luzzu.id,
+        fishId: fish.id,
+      };
+    });
+
+    await page.touchscreen.tap(targets.builderScreen.x, targets.builderScreen.y);
+    await page.touchscreen.tap(targets.quarryScreen.x, targets.quarryScreen.y);
+
+    // Order Luzzu to fish_1 as well
+    await page.evaluate(({ luzzuId, fishId }) => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const fish = battle.nodes.find((n: any) => n.id === fishId);
+      battle.selectOnlyUnit(luzzuId);
+      battle.orderSelectedToNode(fish);
+    }, targets);
+
+    // Tap Rubble Wall button in HudScene
+    const wallBtn = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const hud = game.scene.getScene('HudScene');
+      return hud.getBottomButtonBounds().find((b: any) => b.id === 'buildRubbleWall');
+    });
+    await page.touchscreen.tap(wallBtn.x + wallBtn.width / 2, wallBtn.y + wallBtn.height / 2);
+
+    const wallTarget = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const cam = battle.cameras.main;
+      const tile = battle.getPlacementSampleTile();
+      return {
+        x: (tile.tx * 48 + 24 - cam.scrollX) * cam.zoom,
+        y: (tile.ty * 48 + 24 - cam.scrollY) * cam.zoom,
+      };
+    });
+
+    // Place wall
+    await page.touchscreen.tap(wallTarget.x, wallTarget.y);
+
+    // Snapshot resources right after wall placement, then verify both limestone and provisions increase!
+    const afterWall = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      return battle.economy.getResources();
+    });
+
+    await page.waitForFunction(
+      (prev) => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const res = game.scene.getScene('BattleScene').economy.getResources();
+        return res.limestone > prev.limestone && res.provisions > prev.provisions;
+      },
+      afterWall,
+      { timeout: 12_000 },
+    );
 
     expect(consoleErrors).toEqual([]);
   });

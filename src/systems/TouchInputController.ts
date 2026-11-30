@@ -10,6 +10,8 @@ export interface RadialActionItem {
 
 export interface TouchControllerHooks {
   onTapWorld: (worldX: number, worldY: number) => void;
+  onDragAssign?: (startWorldX: number, startWorldY: number, endWorldX: number, endWorldY: number) => boolean;
+  canStartDragAssign?: (worldX: number, worldY: number) => boolean;
   getWorldBounds: () => { width: number; height: number };
 }
 
@@ -18,11 +20,15 @@ export class TouchInputController {
   private readonly hooks: TouchControllerHooks;
 
   private radialContainer: Phaser.GameObjects.Container | null = null;
+  private dragVectorGraphics: Phaser.GameObjects.Graphics;
   private isDragging = false;
+  private isUnitDragAssign = false;
   private dragMoved = false;
   private tappedInteractiveObject = false;
   private dragStartX = 0;
   private dragStartY = 0;
+  private dragStartWorldX = 0;
+  private dragStartWorldY = 0;
   private camStartScrollX = 0;
   private camStartScrollY = 0;
   private lastPinchDistance = 0;
@@ -30,7 +36,13 @@ export class TouchInputController {
   constructor(scene: Phaser.Scene, hooks: TouchControllerHooks) {
     this.scene = scene;
     this.hooks = hooks;
+    this.dragVectorGraphics = this.scene.add.graphics().setDepth(210);
     this.bindCameraControls();
+  }
+
+  private isInsideHudZone(pointerY: number): boolean {
+    const bottomHudHeight = this.scene.scale.width < 660 ? 116 : 68;
+    return pointerY < 60 || pointerY > this.scene.scale.height - bottomHudHeight;
   }
 
   private bindCameraControls(): void {
@@ -40,32 +52,41 @@ export class TouchInputController {
     input.on(
       'pointerdown',
       (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
-        // Ignore HUD zones
-        if (pointer.y < 64 || pointer.y > this.scene.scale.height - 76) {
+        if (this.isInsideHudZone(pointer.y)) {
           return;
         }
 
         this.tappedInteractiveObject = currentlyOver.length > 0;
 
         if (input.pointer1.isDown && input.pointer2.isDown) {
-        this.isDragging = false;
-        this.lastPinchDistance = Phaser.Math.Distance.Between(
-          input.pointer1.x,
-          input.pointer1.y,
-          input.pointer2.x,
-          input.pointer2.y,
-        );
-        return;
-      }
+          this.isDragging = false;
+          this.isUnitDragAssign = false;
+          this.dragVectorGraphics.clear();
+          this.lastPinchDistance = Phaser.Math.Distance.Between(
+            input.pointer1.x,
+            input.pointer1.y,
+            input.pointer2.x,
+            input.pointer2.y,
+          );
+          return;
+        }
 
-      this.isDragging = true;
-      this.dragMoved = false;
-      this.dragStartX = pointer.x;
-      this.dragStartY = pointer.y;
-      const cam = this.scene.cameras.main;
-      this.camStartScrollX = cam.scrollX;
-      this.camStartScrollY = cam.scrollY;
-    });
+        const worldPt = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        this.isUnitDragAssign = Boolean(
+          this.hooks.canStartDragAssign && this.hooks.canStartDragAssign(worldPt.x, worldPt.y),
+        );
+        this.dragStartWorldX = worldPt.x;
+        this.dragStartWorldY = worldPt.y;
+
+        this.isDragging = true;
+        this.dragMoved = false;
+        this.dragStartX = pointer.x;
+        this.dragStartY = pointer.y;
+        const cam = this.scene.cameras.main;
+        this.camStartScrollX = cam.scrollX;
+        this.camStartScrollY = cam.scrollY;
+      },
+    );
 
     input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       const cam = this.scene.cameras.main;
@@ -79,7 +100,7 @@ export class TouchInputController {
         );
         if (this.lastPinchDistance > 0) {
           const ratio = dist / this.lastPinchDistance;
-          cam.setZoom(Phaser.Math.Clamp(cam.zoom * ratio, 0.75, 1.85));
+          cam.setZoom(Phaser.Math.Clamp(cam.zoom * ratio, 0.5, 1.85));
         }
         this.lastPinchDistance = dist;
         this.dragMoved = true;
@@ -90,22 +111,27 @@ export class TouchInputController {
 
       const dx = pointer.x - this.dragStartX;
       const dy = pointer.y - this.dragStartY;
-      if (Math.hypot(dx, dy) > 12) {
+      if (Math.hypot(dx, dy) > 16) {
         this.dragMoved = true;
       }
 
       if (this.dragMoved) {
-        const bounds = this.hooks.getWorldBounds();
-        cam.scrollX = Phaser.Math.Clamp(
-          this.camStartScrollX - dx / cam.zoom,
-          0,
-          Math.max(0, bounds.width - cam.width / cam.zoom),
-        );
-        cam.scrollY = Phaser.Math.Clamp(
-          this.camStartScrollY - dy / cam.zoom,
-          0,
-          Math.max(0, bounds.height - cam.height / cam.zoom),
-        );
+        if (this.isUnitDragAssign) {
+          const worldPt = cam.getWorldPoint(pointer.x, pointer.y);
+          this.drawDragVector(this.dragStartWorldX, this.dragStartWorldY, worldPt.x, worldPt.y);
+        } else {
+          const bounds = this.hooks.getWorldBounds();
+          cam.scrollX = Phaser.Math.Clamp(
+            this.camStartScrollX - dx / cam.zoom,
+            0,
+            Math.max(0, bounds.width - cam.width / cam.zoom),
+          );
+          cam.scrollY = Phaser.Math.Clamp(
+            this.camStartScrollY - dy / cam.zoom,
+            0,
+            Math.max(0, bounds.height - cam.height / cam.zoom),
+          );
+        }
       }
     });
 
@@ -113,17 +139,27 @@ export class TouchInputController {
       'pointerup',
       (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
         this.lastPinchDistance = 0;
-        const hitObject = this.tappedInteractiveObject || currentlyOver.length > 0;
-        if (
-          !this.dragMoved &&
-          !hitObject &&
-          pointer.y >= 64 &&
-          pointer.y <= this.scene.scale.height - 76
-        ) {
-          const worldPoint = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
-          this.hooks.onTapWorld(worldPoint.x, worldPoint.y);
+        this.dragVectorGraphics.clear();
+
+        if (this.dragMoved && this.isUnitDragAssign && this.hooks.onDragAssign) {
+          const endWorld = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+          this.hooks.onDragAssign(
+            this.dragStartWorldX,
+            this.dragStartWorldY,
+            endWorld.x,
+            endWorld.y,
+          );
+          this.hideRadialMenu();
+        } else {
+          const hitObject = this.tappedInteractiveObject || currentlyOver.length > 0;
+          if (!this.dragMoved && !hitObject && !this.isInsideHudZone(pointer.y)) {
+            const worldPoint = this.scene.cameras.main.getWorldPoint(pointer.x, pointer.y);
+            this.hooks.onTapWorld(worldPoint.x, worldPoint.y);
+          }
         }
+
         this.isDragging = false;
+        this.isUnitDragAssign = false;
         this.dragMoved = false;
         this.tappedInteractiveObject = false;
       },
@@ -134,9 +170,18 @@ export class TouchInputController {
       (_pointer: Phaser.Input.Pointer, _objs: unknown[], _dx: number, deltaY: number) => {
         const cam = this.scene.cameras.main;
         const nextZoom = cam.zoom - deltaY * 0.001;
-        cam.setZoom(Phaser.Math.Clamp(nextZoom, 0.75, 1.85));
+        cam.setZoom(Phaser.Math.Clamp(nextZoom, 0.5, 1.85));
       },
     );
+  }
+
+  private drawDragVector(x1: number, y1: number, x2: number, y2: number): void {
+    const g = this.dragVectorGraphics;
+    g.clear();
+    g.lineStyle(4, 0x4ade80, 0.9);
+    g.lineBetween(x1, y1, x2, y2);
+    g.fillStyle(0xe6b84c, 0.95);
+    g.fillCircle(x2, y2, 10);
   }
 
   public showRadialMenu(worldX: number, worldY: number, items: RadialActionItem[]): void {
@@ -196,7 +241,12 @@ export class TouchInputController {
     }
   }
 
+  public isRadialMenuOpen(): boolean {
+    return this.radialContainer !== null;
+  }
+
   public destroy(): void {
     this.hideRadialMenu();
+    this.dragVectorGraphics.destroy();
   }
 }

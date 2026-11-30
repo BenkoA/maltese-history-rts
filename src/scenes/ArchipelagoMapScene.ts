@@ -180,6 +180,25 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       this.difficultyBtnText.setText(next === 'explorer' ? 'Explorer' : 'Commander');
     });
 
+    // Badges & Daily Quest Button
+    const badgesBg = this.add
+      .rectangle(width - 318, 26, 76, 42, 0x15803d, 1)
+      .setStrokeStyle(2, 0xe6b84c)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(22);
+    this.add
+      .text(width - 318, 26, `🏅 ${SaveManager.getUnlockedBadgeIds().length}`, {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fff8e7',
+      })
+      .setOrigin(0.5)
+      .setDepth(23);
+    badgesBg.on('pointerdown', () => {
+      FeedbackManager.play('tap');
+      ModalOverlay.showBadgesAndDailyModal();
+    });
+
     // Codex Button
     const codexBg = this.add
       .rectangle(width - 102, 26, 76, 42, 0x244b68, 1)
@@ -253,8 +272,13 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       pin.on('pointerdown', () => {
         if (unlocked) {
           FeedbackManager.play('tap');
-          ModalOverlay.showMissionBriefingModal(mission, mission.id === 1, () => {
-            this.scene.start('BattleScene', { missionId: mission.id, resume: false });
+          ModalOverlay.showMissionBriefingModal(mission, mission.id === 1, (opts) => {
+            this.scene.start('BattleScene', {
+              missionId: mission.id,
+              resume: false,
+              doctrine: opts.doctrine,
+              grandMaster: opts.grandMaster,
+            });
           });
         } else {
           FeedbackManager.play('locked');

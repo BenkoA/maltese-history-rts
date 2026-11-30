@@ -1,7 +1,28 @@
 import Phaser from 'phaser';
 import { BUILDING_COSTS, PASTIZZI_TARGET_BATCHES, UNIT_COSTS } from '../config/gameConfig';
 import { FeedbackManager } from '../systems/FeedbackManager';
-import type { DifficultyMode, ResourceBag } from '../types/game';
+import type { DifficultyMode, ResourceBag, TileKind, UnitKind } from '../types/game';
+
+export interface MinimapEntityDot {
+  nx: number;
+  ny: number;
+  color: number;
+  radius: number;
+}
+
+export interface SelectedUnitChip {
+  id: string;
+  kind: UnitKind;
+}
+
+export interface OffscreenTarget {
+  label: string;
+  worldX: number;
+  worldY: number;
+  screenX: number;
+  screenY: number;
+  isThreat: boolean;
+}
 
 export interface HudStatePayload {
   resources: ResourceBag;
@@ -11,6 +32,32 @@ export interface HudStatePayload {
   difficulty: DifficultyMode;
   elapsedSeconds: number;
   statusBanner?: string;
+  paused?: boolean;
+  slowMo?: boolean;
+  idleBuilderCount?: number;
+  selectedUnits?: SelectedUnitChip[];
+  minimap?: {
+    grid: TileKind[][];
+    dots: MinimapEntityDot[];
+    camRect: { nx: number; ny: number; nw: number; nh: number };
+  };
+  offscreenTargets?: OffscreenTarget[];
+}
+
+export interface HudButtonSpec {
+  id: string;
+  label: string;
+  color: number;
+  action: string;
+}
+
+export interface HudButtonBound {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export class HudScene extends Phaser.Scene {
@@ -18,57 +65,103 @@ export class HudScene extends Phaser.Scene {
   private objectiveText!: Phaser.GameObjects.Text;
   private bannerText!: Phaser.GameObjects.Text;
   private muteLabel!: Phaser.GameObjects.Text;
+  private pauseLabel!: Phaser.GameObjects.Text;
+  private idlePillBg!: Phaser.GameObjects.Rectangle;
+  private idlePillText!: Phaser.GameObjects.Text;
+  private minimapGraphics!: Phaser.GameObjects.Graphics;
+  private minimapBounds = { x: 0, y: 0, w: 84, h: 56 };
+  private selectionTrayContainer!: Phaser.GameObjects.Container;
+  private lastSelectedSignature = '';
+  private edgeArrowContainer!: Phaser.GameObjects.Container;
+  private bottomButtonBounds: HudButtonBound[] = [];
+  private lastHudState: HudStatePayload | null = null;
 
   constructor() {
     super({ key: 'HudScene' });
   }
 
   public create(): void {
+    this.buildLayout();
+
+    this.game.events.on('hud:update', this.handleHudUpdate, this);
+    this.scale.on('resize', this.handleResize, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off('hud:update', this.handleHudUpdate, this);
+      this.scale.off('resize', this.handleResize, this);
+    });
+  }
+
+  private handleResize(): void {
+    this.children.removeAll(true);
+    this.lastSelectedSignature = '';
+    this.buildLayout();
+    if (this.lastHudState) {
+      this.handleHudUpdate(this.lastHudState);
+    }
+  }
+
+  private buildLayout(): void {
     const { width, height } = this.scale;
+    this.bottomButtonBounds = [];
+    const isNarrow = width < 660;
 
     // Top Resource & Objective Bar (56px high)
     this.add.rectangle(width / 2, 28, width, 56, 0x0d2538, 0.92).setDepth(10);
 
     this.resourceText = this.add
-      .text(12, 10, '🪨 90   🥐 75   🪵 65', {
-        fontSize: '14px',
+      .text(10, 10, '🪨 90   🥐 75   🪵 65', {
+        fontSize: isNarrow ? '12px' : '14px',
         fontStyle: 'bold',
         color: '#fff8e7',
       })
       .setDepth(11);
 
     this.objectiveText = this.add
-      .text(12, 32, '🏛️ Temple: 0%   🥐 Pastizzi: 0/8', {
-        fontSize: '12px',
+      .text(10, 32, '🏛️ Temple: 0%   🥐 Pastizzi: 0/8', {
+        fontSize: isNarrow ? '11px' : '12px',
         fontStyle: 'bold',
         color: '#e6b84c',
       })
       .setDepth(11);
 
     this.bannerText = this.add
-      .text(width / 2, 66, '', {
-        fontSize: '13px',
+      .text(width / 2, 64, '', {
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#fff8e7',
-        backgroundColor: 'rgba(21,128,61,0.88)',
+        backgroundColor: 'rgba(21,128,61,0.90)',
         padding: { x: 10, y: 4 },
       })
       .setOrigin(0.5, 0)
-      .setDepth(12)
+      .setDepth(14)
       .setVisible(false);
 
-    // Top-right Mute & Map buttons (>= 48px touch targets)
-    this.createTopButton(width - 108, 28, 64, 46, 'Map', 0x244b68, () => {
+    // Top-right Pause, Map, and Mute buttons (>= 44px touch targets)
+    const pauseBg = this.add
+      .rectangle(width - 148, 28, 44, 44, 0x334155, 1)
+      .setStrokeStyle(2, 0x94a3b8)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(11);
+    this.pauseLabel = this.add
+      .text(width - 148, 28, '⏸', { fontSize: '15px' })
+      .setOrigin(0.5)
+      .setDepth(12);
+    pauseBg.on('pointerdown', () => {
+      FeedbackManager.play('tap');
+      this.game.events.emit('hud:action', 'togglePause');
+    });
+
+    this.createTopButton(width - 92, 28, 56, 44, 'Map', 0x244b68, () => {
       this.game.events.emit('hud:action', 'returnToMap');
     });
 
     const muteBtn = this.add
-      .rectangle(width - 34, 28, 52, 46, 0x1e293b, 1)
+      .rectangle(width - 30, 28, 46, 44, 0x1e293b, 1)
       .setStrokeStyle(2, 0x94a3b8)
       .setInteractive({ useHandCursor: true })
       .setDepth(11);
     this.muteLabel = this.add
-      .text(width - 34, 28, FeedbackManager.isMuted() ? '🔇' : '🔊', { fontSize: '16px' })
+      .text(width - 30, 28, FeedbackManager.isMuted() ? '🔇' : '🔊', { fontSize: '16px' })
       .setOrigin(0.5)
       .setDepth(12);
     muteBtn.on('pointerdown', () => {
@@ -76,58 +169,142 @@ export class HudScene extends Phaser.Scene {
       this.muteLabel.setText(muted ? '🔇' : '🔊');
     });
 
-    // Bottom Squad & Quick-Build Bar (64px high, thumb-friendly >= 48px buttons)
-    this.add.rectangle(width / 2, height - 32, width, 64, 0x0d2538, 0.92).setDepth(10);
-
-    const btnY = height - 32;
-    this.createBottomButton(68, btnY, 120, 48, 'All Builders', 0x1d4ed8, () => {
-      this.game.events.emit('hud:action', 'selectAllBuilders');
+    // Idle Builder Alert Pill (top-left below header)
+    this.idlePillBg = this.add
+      .rectangle(66, 80, 114, 34, 0xb45309, 0.94)
+      .setStrokeStyle(2, 0xe6b84c)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(13)
+      .setVisible(false);
+    this.idlePillText = this.add
+      .text(66, 80, '💤 Idle (0)', {
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fff8e7',
+      })
+      .setOrigin(0.5)
+      .setDepth(14)
+      .setVisible(false);
+    this.idlePillBg.on('pointerdown', () => {
+      FeedbackManager.play('tap');
+      this.game.events.emit('hud:action', 'focusIdleBuilder');
     });
 
-    this.createBottomButton(
-      204,
-      btnY,
-      138,
-      48,
-      `Pastizzerija (${BUILDING_COSTS.pastizzerija.limestone}🪨/${BUILDING_COSTS.pastizzerija.timber}🪵)`,
-      0xb45309,
-      () => {
-        this.game.events.emit('hud:action', 'buildPastizzerija');
-      },
-    );
+    // Compact Interactive Minimap (top-right below header)
+    const mmW = isNarrow ? 72 : 90;
+    const mmH = isNarrow ? 48 : 60;
+    const mmX = width - mmW - 8;
+    const mmY = 62;
+    this.minimapBounds = { x: mmX, y: mmY, w: mmW, h: mmH };
 
-    this.createBottomButton(
-      344,
-      btnY,
-      126,
-      48,
-      `Rubble Wall (${BUILDING_COSTS.rubble_wall.limestone}🪨)`,
-      0x57534e,
-      () => {
-        this.game.events.emit('hud:action', 'buildRubbleWall');
-      },
-    );
+    const mmHit = this.add
+      .rectangle(mmX + mmW / 2, mmY + mmH / 2, mmW, mmH, 0x071724, 0.85)
+      .setStrokeStyle(2, 0xe6b84c)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(12);
+    this.minimapGraphics = this.add.graphics().setDepth(13);
 
-    this.createBottomButton(
-      width - 190,
-      btnY,
-      118,
-      48,
-      `+Luzzu (${UNIT_COSTS.luzzu.provisions}🥐/${UNIT_COSTS.luzzu.timber}🪵)`,
-      0x0369a1,
-      () => {
-        this.game.events.emit('hud:action', 'trainLuzzu');
-      },
-    );
-
-    this.createBottomButton(width - 66, btnY, 114, 48, '🥐 Bake', 0x15803d, () => {
-      this.game.events.emit('hud:action', 'bakePastizzi');
+    const emitJump = (pointer: Phaser.Input.Pointer) => {
+      const nx = Phaser.Math.Clamp((pointer.x - mmX) / mmW, 0, 1);
+      const ny = Phaser.Math.Clamp((pointer.y - mmY) / mmH, 0, 1);
+      this.game.events.emit('hud:minimapJump', { nx, ny });
+    };
+    mmHit.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      FeedbackManager.play('tap');
+      emitJump(pointer);
+    });
+    mmHit.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.isDown) emitJump(pointer);
     });
 
-    this.game.events.on('hud:update', this.handleHudUpdate, this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.game.events.off('hud:update', this.handleHudUpdate, this);
-    });
+    // Smart Selection Tray & Off-Screen Edge Arrows containers
+    this.selectionTrayContainer = this.add.container(0, 0).setDepth(15);
+    this.edgeArrowContainer = this.add.container(0, 0).setDepth(16);
+
+    const specs: HudButtonSpec[] = [
+      {
+        id: 'selectAllBuilders',
+        label: 'All Builders',
+        color: 0x1d4ed8,
+        action: 'selectAllBuilders',
+      },
+      {
+        id: 'buildPastizzerija',
+        label: `Pastizzerija\n${BUILDING_COSTS.pastizzerija.limestone}🪨 ${BUILDING_COSTS.pastizzerija.timber}🪵`,
+        color: 0xb45309,
+        action: 'buildPastizzerija',
+      },
+      {
+        id: 'buildRubbleWall',
+        label: `Rubble Wall\n${BUILDING_COSTS.rubble_wall.limestone}🪨`,
+        color: 0x57534e,
+        action: 'buildRubbleWall',
+      },
+      {
+        id: 'trainLuzzu',
+        label: `+Luzzu\n${UNIT_COSTS.luzzu.provisions}🥐 ${UNIT_COSTS.luzzu.timber}🪵`,
+        color: 0x0369a1,
+        action: 'trainLuzzu',
+      },
+      {
+        id: 'bakePastizzi',
+        label: '🥐 Bake',
+        color: 0x15803d,
+        action: 'bakePastizzi',
+      },
+    ];
+
+    const padX = 8;
+    const gap = 8;
+
+    if (!isNarrow) {
+      const barHeight = 64;
+      this.add.rectangle(width / 2, height - barHeight / 2, width, barHeight, 0x0d2538, 0.92).setDepth(10);
+
+      const btnW = Math.floor((width - padX * 2 - gap * (specs.length - 1)) / specs.length);
+      const btnH = 48;
+      const btnY = height - barHeight / 2;
+
+      specs.forEach((spec, idx) => {
+        const cx = padX + btnW / 2 + idx * (btnW + gap);
+        this.createBottomButton(spec.id, cx, btnY, btnW, btnH, spec.label, spec.color, () => {
+          this.game.events.emit('hud:action', spec.action);
+        });
+      });
+    } else {
+      const barHeight = 114;
+      this.add.rectangle(width / 2, height - barHeight / 2, width, barHeight, 0x0d2538, 0.92).setDepth(10);
+
+      const row1 = specs.slice(0, 3);
+      const row2 = specs.slice(3);
+      const btnH = 46;
+      const row1Y = height - barHeight + 28;
+      const row2Y = height - 28;
+
+      const row1W = Math.floor((width - padX * 2 - gap * (row1.length - 1)) / row1.length);
+      row1.forEach((spec, idx) => {
+        const cx = padX + row1W / 2 + idx * (row1W + gap);
+        this.createBottomButton(spec.id, cx, row1Y, row1W, btnH, spec.label, spec.color, () => {
+          this.game.events.emit('hud:action', spec.action);
+        });
+      });
+
+      const row2W = Math.floor((width - padX * 2 - gap * (row2.length - 1)) / row2.length);
+      row2.forEach((spec, idx) => {
+        const cx = padX + row2W / 2 + idx * (row2W + gap);
+        this.createBottomButton(spec.id, cx, row2Y, row2W, btnH, spec.label, spec.color, () => {
+          this.game.events.emit('hud:action', spec.action);
+        });
+      });
+    }
+  }
+
+  public getBottomButtonBounds(): HudButtonBound[] {
+    return this.bottomButtonBounds;
+  }
+
+  public getMinimapBounds(): { x: number; y: number; w: number; h: number } {
+    return this.minimapBounds;
   }
 
   private createTopButton(
@@ -155,6 +332,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private createBottomButton(
+    id: string,
     x: number,
     y: number,
     w: number,
@@ -174,10 +352,20 @@ export class HudScene extends Phaser.Scene {
         fontStyle: 'bold',
         color: '#ffffff',
         align: 'center',
-        wordWrap: { width: w - 8 },
+        wordWrap: { width: Math.max(40, w - 8) },
       })
       .setOrigin(0.5)
       .setDepth(12);
+
+    this.bottomButtonBounds.push({
+      id,
+      label,
+      x: x - w / 2,
+      y: y - h / 2,
+      width: w,
+      height: h,
+    });
+
     bg.on('pointerdown', () => {
       FeedbackManager.play('tap');
       onTap();
@@ -185,17 +373,146 @@ export class HudScene extends Phaser.Scene {
   }
 
   private handleHudUpdate(state: HudStatePayload): void {
+    this.lastHudState = state;
     const { limestone, provisions, timber } = state.resources;
     this.resourceText.setText(`🪨 ${limestone}   🥐 ${provisions}   🪵 ${timber}`);
     const auraTag = state.auraActive ? ' ⚡+40%' : '';
+    const paceTag = state.paused ? ' ⏸ PAUSED' : state.slowMo ? ' 🐢 0.25x' : '';
     this.objectiveText.setText(
-      `🏛️ Temple: ${Math.round(state.templeProgress)}%   🥐 Pastizzi: ${state.pastizziBaked}/${PASTIZZI_TARGET_BATCHES}${auraTag}`,
+      `🏛️ Temple: ${Math.round(state.templeProgress)}%   🥐 Pastizzi: ${state.pastizziBaked}/${PASTIZZI_TARGET_BATCHES}${auraTag}${paceTag}`,
     );
+
+    this.pauseLabel.setText(state.paused ? '▶' : '⏸');
 
     if (state.statusBanner) {
       this.bannerText.setText(state.statusBanner).setVisible(true);
     } else {
       this.bannerText.setVisible(false);
+    }
+
+    // Idle Builder Pill
+    const idleCount = state.idleBuilderCount ?? 0;
+    const showIdle = idleCount > 0;
+    this.idlePillBg.setVisible(showIdle);
+    this.idlePillText.setVisible(showIdle).setText(`💤 Idle (${idleCount})`);
+
+    // Minimap Rendering
+    if (state.minimap) {
+      this.renderMinimap(state.minimap);
+    }
+
+    // Smart Selection Tray (only when >1 unit selected)
+    this.renderSelectionTray(state.selectedUnits ?? []);
+
+    // Off-Screen Edge Arrows
+    this.renderEdgeArrows(state.offscreenTargets ?? []);
+  }
+
+  private renderMinimap(mm: NonNullable<HudStatePayload['minimap']>): void {
+    const g = this.minimapGraphics;
+    const { x, y, w, h } = this.minimapBounds;
+    const rows = mm.grid.length;
+    const cols = mm.grid[0]?.length ?? 1;
+    const cw = w / cols;
+    const ch = h / rows;
+
+    g.clear();
+    for (let ty = 0; ty < rows; ty++) {
+      for (let tx = 0; tx < cols; tx++) {
+        const tile = mm.grid[ty][tx];
+        let color = 0x5c7a38;
+        if (tile === 'water') color = 0x166996;
+        else if (tile === 'cliff') color = 0x78716c;
+        else if (tile === 'sand') color = 0xd6be84;
+        else if (tile === 'temple_pad') color = 0xe6b84c;
+        g.fillStyle(color, 1);
+        g.fillRect(x + tx * cw, y + ty * ch, cw + 0.5, ch + 0.5);
+      }
+    }
+
+    for (const dot of mm.dots) {
+      g.fillStyle(dot.color, 1);
+      g.fillCircle(x + dot.nx * w, y + dot.ny * h, dot.radius);
+    }
+
+    g.lineStyle(1.5, 0xffffff, 0.9);
+    g.strokeRect(
+      x + mm.camRect.nx * w,
+      y + mm.camRect.ny * h,
+      Math.max(6, mm.camRect.nw * w),
+      Math.max(6, mm.camRect.nh * h),
+    );
+  }
+
+  private renderSelectionTray(units: SelectedUnitChip[]): void {
+    const sig = units.map((u) => u.id).join(',');
+    if (sig === this.lastSelectedSignature) return;
+    this.lastSelectedSignature = sig;
+    this.selectionTrayContainer.removeAll(true);
+
+    if (units.length <= 1) return;
+
+    const { width, height } = this.scale;
+    const bottomHudHeight = width < 660 ? 114 : 64;
+    const trayY = height - bottomHudHeight - 24;
+    const chipW = 54;
+    const gap = 6;
+    const maxShow = Math.min(units.length, Math.floor((width - 20) / (chipW + gap)));
+    const totalW = maxShow * chipW + (maxShow - 1) * gap;
+    let startX = width / 2 - totalW / 2 + chipW / 2;
+
+    for (let i = 0; i < maxShow; i++) {
+      const u = units[i];
+      const icon = u.kind === 'builder' ? '🔨' : u.kind === 'luzzu' ? '⛵' : '🛡️';
+      const chip = this.add
+        .rectangle(startX, trayY, chipW, 34, 0x1e3a5f, 0.94)
+        .setStrokeStyle(2, 0xe6b84c)
+        .setInteractive({ useHandCursor: true });
+      const txt = this.add
+        .text(startX, trayY, `${icon} ${i + 1}`, {
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#fff8e7',
+        })
+        .setOrigin(0.5);
+
+      chip.on('pointerdown', () => {
+        FeedbackManager.play('tap');
+        this.game.events.emit('hud:selectUnit', u.id);
+      });
+      this.selectionTrayContainer.add([chip, txt]);
+      startX += chipW + gap;
+    }
+  }
+
+  private renderEdgeArrows(targets: OffscreenTarget[]): void {
+    this.edgeArrowContainer.removeAll(true);
+    if (targets.length === 0) return;
+
+    const { width, height } = this.scale;
+    const bottomLimit = height - (width < 660 ? 136 : 88);
+    const topLimit = 110;
+
+    for (const t of targets.slice(0, 2)) {
+      const sx = Phaser.Math.Clamp(t.screenX, 46, width - 46);
+      const sy = Phaser.Math.Clamp(t.screenY, topLimit, bottomLimit);
+      const bg = this.add
+        .rectangle(sx, sy, 82, 32, t.isThreat ? 0xb91c1c : 0x15803d, 0.92)
+        .setStrokeStyle(2, 0xfff8e7)
+        .setInteractive({ useHandCursor: true });
+      const txt = this.add
+        .text(sx, sy, t.label, {
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#ffffff',
+        })
+        .setOrigin(0.5);
+
+      bg.on('pointerdown', () => {
+        FeedbackManager.play('tap');
+        this.game.events.emit('hud:focusWorld', { x: t.worldX, y: t.worldY });
+      });
+      this.edgeArrowContainer.add([bg, txt]);
     }
   }
 }

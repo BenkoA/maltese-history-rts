@@ -1,5 +1,6 @@
 import { TOTAL_RELICS } from '../config/gameConfig';
-import type { ActiveMissionSnapshot, CampaignSaveData, DifficultyMode } from '../types/game';
+import { getTodayDateKey, getTodaysQuest } from '../data/progression';
+import type { ActiveMissionSnapshot, CampaignSaveData, DailyQuestState, DifficultyMode } from '../types/game';
 
 const STORAGE_KEY = 'chronicles_of_malta_save_v1';
 
@@ -10,6 +11,8 @@ function createDefaultSave(): CampaignSaveData {
     muted: false,
     starsByMission: {},
     unlockedCodexIds: [],
+    unlockedBadgeIds: [],
+    dailyQuest: null,
     activeMission: null,
   };
 }
@@ -35,6 +38,8 @@ class SaveManagerService {
         muted: Boolean(parsed.muted),
         starsByMission: parsed.starsByMission ?? {},
         unlockedCodexIds: Array.isArray(parsed.unlockedCodexIds) ? parsed.unlockedCodexIds : [],
+        unlockedBadgeIds: Array.isArray(parsed.unlockedBadgeIds) ? parsed.unlockedBadgeIds : [],
+        dailyQuest: parsed.dailyQuest ?? null,
         activeMission: parsed.activeMission ?? null,
       };
     } catch {
@@ -136,6 +141,53 @@ class SaveManagerService {
 
   public getUnlockedCodexIds(): string[] {
     return [...this.data.unlockedCodexIds];
+  }
+
+  public unlockBadge(badgeId: string): boolean {
+    if (this.data.unlockedBadgeIds.includes(badgeId)) return false;
+    this.data.unlockedBadgeIds.push(badgeId);
+    this.persist();
+    return true;
+  }
+
+  public getUnlockedBadgeIds(): string[] {
+    return [...this.data.unlockedBadgeIds];
+  }
+
+  public getDailyQuestState(): DailyQuestState {
+    const today = getTodayDateKey();
+    const quest = getTodaysQuest(today);
+    if (!this.data.dailyQuest || this.data.dailyQuest.dateKey !== today) {
+      this.data.dailyQuest = {
+        dateKey: today,
+        questId: quest.id,
+        progress: 0,
+        completed: false,
+      };
+      this.persist();
+    }
+    return { ...this.data.dailyQuest };
+  }
+
+  public recordDailyProgress(
+    metric: 'pastizzi_baked' | 'walls_built' | 'limestone_gathered',
+    amount: number,
+  ): boolean {
+    const today = getTodayDateKey();
+    const quest = getTodaysQuest(today);
+    const state = this.getDailyQuestState();
+    if (quest.metric !== metric || state.completed) return false;
+
+    const nextProgress = Math.min(quest.target, state.progress + amount);
+    const justCompleted = nextProgress >= quest.target;
+    this.data.dailyQuest = {
+      dateKey: today,
+      questId: quest.id,
+      progress: nextProgress,
+      completed: justCompleted,
+    };
+    this.persist();
+    return justCompleted;
   }
 
   public getTotalStars(): number {

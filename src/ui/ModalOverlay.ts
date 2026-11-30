@@ -1,4 +1,10 @@
 import { HERITAGE_CODEX } from '../data/codex';
+import {
+  getTodaysQuest,
+  MALTESE_BADGES,
+  MALTESE_DOCTRINES,
+  type DoctrineId,
+} from '../data/progression';
 import { LicenseManager } from '../services/LicenseManager';
 import { SaveManager } from '../services/SaveManager';
 import { FeedbackManager } from '../systems/FeedbackManager';
@@ -173,10 +179,49 @@ export const ModalOverlay = {
     });
   },
 
+  showBadgesAndDailyModal(): void {
+    const unlockedBadges = SaveManager.getUnlockedBadgeIds();
+    const dailyState = SaveManager.getDailyQuestState();
+    const dailyQuest = getTodaysQuest(dailyState.dateKey);
+    const pct = Math.min(100, Math.round((dailyState.progress / dailyQuest.target) * 100));
+
+    const badgesHtml = MALTESE_BADGES.map((b) => {
+      const unlocked = unlockedBadges.includes(b.id);
+      return `
+        <div class="malta-codex-card" style="opacity:${unlocked ? 1 : 0.52}">
+          <h3>${unlocked ? b.icon : '🔒'} ${b.title}</h3>
+          <p>${b.description}</p>
+        </div>
+      `;
+    }).join('');
+
+    const root = getModalRoot();
+    root.innerHTML = `
+      <div class="malta-backdrop" data-testid="badges-daily-modal">
+        <div class="malta-modal">
+          <h2>Daily Island Quest & Badges</h2>
+          <div class="malta-codex-card" style="border-color:#4ade80;">
+            <h3>${dailyState.completed ? '✅' : '🎯'} Today’s Quest: ${dailyQuest.title}</h3>
+            <p>Progress: <strong>${dailyState.progress} / ${dailyQuest.target}</strong> (${pct}%)</p>
+          </div>
+          ${badgesHtml}
+          <div class="malta-btn-row">
+            <button class="malta-btn malta-btn-primary" id="btn-close-badges">Back to Archipelago</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-close-badges')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      this.close();
+    });
+  },
+
   showMissionBriefingModal(
     mission: MissionMetadata,
     isPlayable: boolean,
-    onStart: () => void,
+    onStart: (opts: { doctrine: DoctrineId; grandMaster: boolean }) => void,
   ): void {
     const tasksHtml = mission.starLabels
       .map(
@@ -184,6 +229,35 @@ export const ModalOverlay = {
           `<div style="margin-bottom:6px;">${idx === 0 ? '🎯' : '⭐'} <span>${label}</span></div>`,
       )
       .join('');
+
+    let selectedDoctrine: DoctrineId = 'master_masons';
+    const hasPrestige = SaveManager.getMissionStars(mission.id) >= 3;
+
+    const doctrinesHtml = isPlayable
+      ? `
+        <div class="malta-codex-card">
+          <h3>Choose Your Maltese Doctrine</h3>
+          <div style="display:flex;flex-direction:column;gap:6px;" id="doctrine-picker">
+            ${MALTESE_DOCTRINES.map(
+              (d, i) => `
+              <button type="button" class="malta-btn ${i === 0 ? 'malta-btn-primary' : 'malta-btn-secondary'}" data-doctrine="${d.id}" style="text-align:left;padding:8px 12px;min-height:42px;font-size:0.86rem;">
+                <strong>${d.name}:</strong> ${d.bonusText}
+              </button>`,
+            ).join('')}
+          </div>
+        </div>
+      `
+      : '';
+
+    const prestigeHtml =
+      isPlayable && hasPrestige
+        ? `
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:700;color:#fde047;">
+          <input type="checkbox" id="chk-grand-master" style="width:20px;height:20px;" />
+          👑 Grand Master Challenge (7-min timer)
+        </label>
+      `
+        : '';
 
     const root = getModalRoot();
     root.innerHTML = `
@@ -196,6 +270,8 @@ export const ModalOverlay = {
             <h3>Your Mission Tasks</h3>
             ${tasksHtml}
           </div>
+          ${doctrinesHtml}
+          ${prestigeHtml}
           ${
             isPlayable
               ? ''
@@ -213,10 +289,26 @@ export const ModalOverlay = {
       </div>
     `;
 
+    const doctrineBtns = root.querySelectorAll<HTMLButtonElement>('[data-doctrine]');
+    doctrineBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        FeedbackManager.play('tap');
+        selectedDoctrine = btn.dataset.doctrine as DoctrineId;
+        doctrineBtns.forEach((b) => {
+          b.className =
+            b.dataset.doctrine === selectedDoctrine
+              ? 'malta-btn malta-btn-primary'
+              : 'malta-btn malta-btn-secondary';
+        });
+      });
+    });
+
     document.getElementById('btn-start-mission')?.addEventListener('click', () => {
       FeedbackManager.play('tap');
+      const gmCheckbox = document.getElementById('chk-grand-master') as HTMLInputElement | null;
+      const grandMaster = Boolean(gmCheckbox?.checked);
       this.close();
-      onStart();
+      onStart({ doctrine: selectedDoctrine, grandMaster });
     });
 
     document.getElementById('btn-cancel-mission')?.addEventListener('click', () => {
@@ -231,6 +323,14 @@ export const ModalOverlay = {
     starLabels: [string, string, string];
     starChecks: [boolean, boolean, boolean];
     unlockedCards: CodexCard[];
+    analysis?: {
+      elapsedSeconds: number;
+      limestoneGathered: number;
+      structuresBuilt: number;
+      pastizziBaked: number;
+      grade: string;
+      tip: string;
+    };
     onContinue: () => void;
   }): void {
     const starsHtml = [0, 1, 2]
@@ -252,6 +352,16 @@ export const ModalOverlay = {
             )
             .join('')
         : '';
+
+    const analysisHtml = params.analysis
+      ? `
+        <div class="malta-codex-card" data-testid="post-battle-analysis">
+          <h3>📊 Tactical Analysis — ${params.analysis.grade}</h3>
+          <p>Time: <strong>${Math.round(params.analysis.elapsedSeconds)}s</strong> · Limestone: <strong>${params.analysis.limestoneGathered}🪨</strong> · Pastizzi: <strong>${params.analysis.pastizziBaked}🥐</strong> · Built: <strong>${params.analysis.structuresBuilt}</strong></p>
+          <p style="color:#a7f3d0;margin-top:4px;">💡 ${params.analysis.tip}</p>
+        </div>
+      `
+      : '';
 
     const completedCount = params.starChecks.filter(Boolean).length;
     const totalTasks = params.starChecks.length;
@@ -278,6 +388,7 @@ export const ModalOverlay = {
           ${subtitleHtml}
           <div class="malta-star-row">${'⭐'.repeat(params.stars)}${'☆'.repeat(3 - params.stars)}</div>
           ${starsHtml}
+          ${analysisHtml}
           ${codexHtml}
           <div class="malta-btn-row">
             ${actionButtonHtml}
