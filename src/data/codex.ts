@@ -236,10 +236,10 @@ export const CAMPAIGN_MISSIONS: MissionMetadata[] = [
     location: 'Mdina / Rabat Plateau',
     isFree: true,
     mapPin: { xRatio: 0.56, yRatio: 0.58, island: 'malta' },
-    shortHook: 'Build dry-stone rubble walls on the high plateau to hold back Roman landings.',
+    shortHook: 'Build Ħajt tas-Sejjieħ on the high plateau to hold back Roman landings.',
     starLabels: [
       'Hold Melite Citadel until truce',
-      'Build 6 Ħajt tas-Sejjieħ walls',
+      'Build 6 Ħajt tas-Sejjieħ',
       'Keep all quarries & bakeries intact',
     ],
     codexIds: ['hajt_tas_sejjieh', 'mdina_silent_city'],
@@ -269,7 +269,7 @@ export const CAMPAIGN_MISSIONS: MissionMetadata[] = [
     shortHook: 'Build dry-stone terraces and water-fed gardens to grow 120 Provisions.',
     starLabels: [
       'Harvest & store 120 Provisions',
-      'Build 4 Ħajt tas-Sejjieħ terraced walls',
+      'Build 4 Ħajt tas-Sejjieħ',
       'Build a Pastizzerija & keep villages safe',
     ],
     codexIds: ['maltese_language', 'hajt_tas_sejjieh'],
@@ -281,9 +281,9 @@ export const CAMPAIGN_MISSIONS: MissionMetadata[] = [
     location: 'Mount Sciberras Peninsula',
     isFree: true,
     mapPin: { xRatio: 0.67, yRatio: 0.56, island: 'malta' },
-    shortHook: 'Plan Malta’s new fortified capital with bastions, coastal Torri, and a bakery.',
+    shortHook: 'Plan Malta’s new fortified capital with Ħajt tas-Sejjieħ, coastal Torri, and a bakery.',
     starLabels: [
-      'Build 4 bastion walls, 2 Torri & 1 Pastizzerija',
+      'Build 4 Ħajt tas-Sejjieħ, 2 Torri & 1 Pastizzerija',
       'Quarry 100 Globigerina Limestone',
       'Finish planning in under 8 minutes',
     ],

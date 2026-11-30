@@ -269,7 +269,7 @@ export class HudScene extends Phaser.Scene {
       },
       {
         id: 'buildRubbleWall',
-        label: `Rubble Wall\n${BUILDING_COSTS.rubble_wall.limestone}🪨`,
+        label: `Ħajt tas-Sejjieħ\n${BUILDING_COSTS.rubble_wall.limestone}🪨`,
         color: 0x57534e,
         action: 'buildRubbleWall',
       },
@@ -422,7 +422,7 @@ export class HudScene extends Phaser.Scene {
       const left = Math.max(0, Math.ceil(state.truceRemainingSeconds ?? 0));
       const walls = state.wallsBuilt ?? 0;
       this.objectiveText.setText(
-        `🏰 Hold Melite: ${left}s   🧱 Walls: ${walls}/6${auraTag}${paceTag}`,
+        `🏰 Hold Melite: ${left}s   🧱 Ħajt tas-Sejjieħ: ${walls}/6${auraTag}${paceTag}`,
       );
     } else if (state.missionId === 6) {
       const rescued = state.survivorsRescued ?? 0;
@@ -433,14 +433,14 @@ export class HudScene extends Phaser.Scene {
     } else if (state.missionId === 7) {
       const walls = state.wallsBuilt ?? 0;
       this.objectiveText.setText(
-        `🌾 Food: ${provisions}/120   🧱 Terraces: ${walls}/4${auraTag}${paceTag}`,
+        `🌾 Food: ${provisions}/120   🧱 Ħajt tas-Sejjieħ: ${walls}/4${auraTag}${paceTag}`,
       );
     } else if (state.missionId === 8) {
       const walls = state.wallsBuilt ?? 0;
       const torri = state.torriBuilt ?? 0;
       const shelter = state.hasShelter ? '✅' : '⏳';
       this.objectiveText.setText(
-        `🏰 Bastions: ${walls}/4   🗼 Torri: ${torri}/2   🥐 ${shelter}${auraTag}${paceTag}`,
+        `🧱 Ħajt tas-Sejjieħ: ${walls}/4   🗼 Torri: ${torri}/2   🥐 ${shelter}${auraTag}${paceTag}`,
       );
     } else {
       this.objectiveText.setText(

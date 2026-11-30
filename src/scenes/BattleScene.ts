@@ -541,7 +541,24 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.buildings.push(entity);
+    if (kind === 'rubble_wall') {
+      this.updateWallOrientations();
+    }
     return entity;
+  }
+
+  private updateWallOrientations(): void {
+    const walls = this.buildings.filter((b) => b.kind === 'rubble_wall');
+    for (const w of walls) {
+      const hasHoriz = walls.some(
+        (other) => other.id !== w.id && other.ty === w.ty && Math.abs(other.tx - w.tx) === 1,
+      );
+      const hasVert = walls.some(
+        (other) => other.id !== w.id && other.tx === w.tx && Math.abs(other.ty - w.ty) === 1,
+      );
+      // hajt_sejjieh_01 is drawn at ~-26deg isometric; +26deg aligns it horizontally, -64deg vertically
+      w.sprite.setAngle(hasVert && !hasHoriz ? -64 : 26);
+    }
   }
 
   private spawnUnit(
@@ -682,11 +699,9 @@ export class BattleScene extends Phaser.Scene {
         {
           id: 'temple',
           label:
-            this.missionId === 8
-              ? 'Bastion\n20🪨'
-              : this.missionId === 2 || this.missionId === 7
-                ? 'Wall\n20🪨'
-                : 'Temple\n10🪨/step',
+            this.missionId === 2 || this.missionId === 7 || this.missionId === 8
+              ? 'Ħajt tas-Sejjieħ\n20🪨'
+              : 'Temple\n10🪨/step',
           color: 0x15803d,
           onSelect: () => {
             if (this.missionId === 2 || this.missionId === 7 || this.missionId === 8) {
@@ -993,7 +1008,7 @@ export class BattleScene extends Phaser.Scene {
         ? 'Pastizzerija'
         : kind === 'torri'
           ? 'Torri Watchtower'
-          : 'Rubble Wall';
+          : 'Ħajt tas-Sejjieħ';
     this.showBanner(`Tap a green square to place ${displayName}`);
   }
 
@@ -1045,12 +1060,43 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const id = `${kind}_${Date.now()}_${Math.floor(Math.random() * 999)}`;
-    const building = this.spawnBuilding(id, kind, tx, ty, 100);
+    const building = this.spawnBuilding(id, kind, tx, ty, 10);
+    FeedbackManager.play('chisel');
+    FeedbackManager.vibrate(15);
+
+    // Dispatch selected builder (or nearest builder) to walk to the site and construct it
+    const assignedBuilders = this.units.filter(
+      (u) => this.selectedUnitIds.has(u.id) && u.kind === 'builder',
+    );
+    const builder =
+      assignedBuilders[0] ?? this.findNearestUnit(building.sprite.x, building.sprite.y, 'builder', 9999);
+    if (builder) {
+      this.selectOnlyUnit(builder.id);
+      this.orderSelectedToBuilding(building);
+    }
+
+    const displayName =
+      kind === 'pastizzerija'
+        ? 'Pastizzerija'
+        : kind === 'torri'
+          ? 'Torri'
+          : 'Ħajt tas-Sejjieħ';
+    this.showBanner(`Builder heading to build ${displayName}!`);
+    this.emitHudState();
+    SaveManager.saveActiveMission(this.createSnapshot());
+  }
+
+  private completeBuildingConstruction(b: BuildingEntity): void {
+    b.progress = 100;
+    b.sprite.setAlpha(1);
+    b.label?.destroy();
+    b.label = undefined;
     this.stats.structuresBuilt += 1;
-    FeedbackManager.play(kind === 'pastizzerija' ? 'bakery' : 'chisel');
+
+    FeedbackManager.play(b.kind === 'pastizzerija' ? 'bakery' : 'bell');
     FeedbackManager.vibrate(20);
 
-    if (kind === 'pastizzerija') {
+    if (b.kind === 'pastizzerija') {
       SaveManager.unlockCodexCard('pastizzi');
       this.economy.bakePastizziBatch();
       if (this.doctrine === 'fast_pastizzi') {
@@ -1058,11 +1104,11 @@ export class BattleScene extends Phaser.Scene {
       }
       SaveManager.recordDailyProgress('pastizzi_baked', 1);
       this.showBanner('Pastizzerija built! Pastizzi speed aura active!');
-    } else if (kind === 'rubble_wall') {
+    } else if (b.kind === 'rubble_wall') {
       SaveManager.unlockCodexCard('hajt_tas_sejjieh');
       SaveManager.recordDailyProgress('walls_built', 1);
-      this.showBanner('Ħajt tas-Sejjieħ wall built!');
-    } else if (kind === 'torri') {
+      this.showBanner('Ħajt tas-Sejjieħ built!');
+    } else if (b.kind === 'torri') {
       SaveManager.unlockCodexCard('torri_watchtowers');
       this.showBanner('Torri Watchtower built! Reveals coast & fires beacons!');
     }
@@ -1070,7 +1116,6 @@ export class BattleScene extends Phaser.Scene {
     this.updateFogOfWar();
     this.emitHudState();
     SaveManager.saveActiveMission(this.createSnapshot());
-    void building;
   }
 
   private tryTrainUnit(kind: Exclude<UnitKind, 'raider'>): void {
@@ -1748,7 +1793,7 @@ export class BattleScene extends Phaser.Scene {
         }
       }
 
-      // Constructing target building (Megalithic Temple)
+      // Constructing target building (Megalithic Temple or placed construction site)
       if (unit.targetBuildingId) {
         const b = this.buildings.find((bld) => bld.id === unit.targetBuildingId);
         if (!b || b.progress >= 100) {
@@ -1762,25 +1807,41 @@ export class BattleScene extends Phaser.Scene {
           b.sprite.y,
         );
         if (dist <= TILE_SIZE * 1.8) {
-          unit.gatherTimerMs += delta * speedMult;
-          if (unit.gatherTimerMs >= 900) {
-            unit.gatherTimerMs = 0;
-            const res = this.economy.getResources();
-            const blockCost = this.doctrine === 'master_masons' ? 8 : 10;
-            if (res.limestone >= blockCost) {
-              this.economy.spend({ limestone: blockCost, provisions: 0, timber: 0 });
-              b.progress = Math.min(100, b.progress + 15);
+          if (b.kind === 'megalith_temple') {
+            unit.gatherTimerMs += delta * speedMult;
+            if (unit.gatherTimerMs >= 900) {
+              unit.gatherTimerMs = 0;
+              const res = this.economy.getResources();
+              const blockCost = this.doctrine === 'master_masons' ? 8 : 10;
+              if (res.limestone >= blockCost) {
+                this.economy.spend({ limestone: blockCost, provisions: 0, timber: 0 });
+                b.progress = Math.min(100, b.progress + 15);
+                b.sprite.setAlpha(0.5 + (b.progress / 100) * 0.5);
+                b.label?.setText(`${Math.round(b.progress)}%`);
+                this.spawnFloatingText(b.sprite.x, b.sprite.y - 22, '+15% 🏛️', '#fde047');
+                FeedbackManager.play('chisel');
+                SaveManager.saveActiveMission(this.createSnapshot());
+
+                if (b.progress >= 100) {
+                  this.triggerVictory();
+                }
+              } else {
+                this.showBanner('Need 10 Limestone to raise temple blocks!');
+              }
+            }
+          } else {
+            unit.gatherTimerMs += delta * speedMult;
+            if (unit.gatherTimerMs >= 550) {
+              unit.gatherTimerMs = 0;
+              b.progress = Math.min(100, b.progress + 30);
               b.sprite.setAlpha(0.5 + (b.progress / 100) * 0.5);
               b.label?.setText(`${Math.round(b.progress)}%`);
-              this.spawnFloatingText(b.sprite.x, b.sprite.y - 22, '+15% 🏛️', '#fde047');
+              this.spawnFloatingText(b.sprite.x, b.sprite.y - 22, '+30% 🔨', '#a7f3d0');
               FeedbackManager.play('chisel');
-              SaveManager.saveActiveMission(this.createSnapshot());
-
-              if (b.kind === 'megalith_temple' && b.progress >= 100) {
-                this.triggerVictory();
+              if (b.progress >= 100) {
+                unit.targetBuildingId = null;
+                this.completeBuildingConstruction(b);
               }
-            } else {
-              this.showBanner('Need 10 Limestone to raise temple blocks!');
             }
           }
         }
@@ -1871,6 +1932,9 @@ export class BattleScene extends Phaser.Scene {
     building.sprite.destroy();
     building.label?.destroy();
     this.buildings = this.buildings.filter((b) => b.id !== building.id);
+    if (building.kind === 'rubble_wall') {
+      this.updateWallOrientations();
+    }
   }
 
   private triggerChoiceMoment(): void {

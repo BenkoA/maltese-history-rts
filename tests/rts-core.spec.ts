@@ -179,8 +179,22 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     expect(placementGuide.hasGhost).toBe(true);
     expect(placementGuide.hasPointer).toBe(true);
 
-    // Tap the highlighted square on the map to place the Pastizzerija
+    // Tap the highlighted square on the map to place the Pastizzerija blueprint
     await page.touchscreen.tap(placementGuide.targetScreen.x, placementGuide.targetScreen.y);
+
+    // Wait for Builder to walk to the construction site and finish building (10% -> 100%)
+    await page.waitForFunction(
+      ({ tx, ty }) => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const battle = game.scene.getScene('BattleScene');
+        const bakery = battle.buildings.find(
+          (b: any) => b.kind === 'pastizzerija' && b.tx === tx && b.ty === ty,
+        );
+        return Boolean(bakery && bakery.progress >= 100);
+      },
+      { tx: placementGuide.tx, ty: placementGuide.ty },
+      { timeout: 10_000 },
+    );
 
     const bakeryBuilt = await page.evaluate(({ tx, ty }) => {
       const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
@@ -188,7 +202,7 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       return {
         pendingAfter: battle.pendingPlacement,
         hasBakeryAtTile: battle.buildings.some(
-          (b: any) => b.kind === 'pastizzerija' && b.tx === tx && b.ty === ty,
+          (b: any) => b.kind === 'pastizzerija' && b.tx === tx && b.ty === ty && b.progress === 100,
         ),
         pastizziBaked: battle.economy.getPastizziBaked(),
       };
@@ -700,7 +714,7 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
       return game.scene.getScene('BattleScene').touchController.radialContainer?.getData('labels') ?? [];
     });
-    expect(m8RadialLabels).toContain('Bastion\n20🪨');
+    expect(m8RadialLabels).toContain('Ħajt tas-Sejjieħ\n20🪨');
     expect(m8RadialLabels).not.toContain('Temple\n10🪨/step');
 
     // Place a Bastion via HudScene Rubble Wall button -> green square
@@ -720,13 +734,46 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       };
     });
     await page.touchscreen.tap(wallTile.x, wallTile.y);
-    const wallCountAfter = await page.evaluate(() => {
+    const wallState = await page.evaluate(() => {
       const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
-      return game.scene.getScene('BattleScene').buildings.filter((b: any) => b.kind === 'rubble_wall').length;
+      const walls = game.scene.getScene('BattleScene').buildings.filter((b: any) => b.kind === 'rubble_wall');
+      return { count: walls.length, initialProgress: walls[0]?.progress };
     });
-    expect(wallCountAfter).toBe(1);
+    expect(wallState.count).toBe(1);
+    expect(wallState.initialProgress).toBe(10);
 
-    // Build a Pastizzerija and verify Pastizzi bake cooldown prevents infinite spam-clicking
+    // Wait for Builder to walk to the Bastion site and build it to 100%
+    await page.waitForFunction(
+      () => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const walls = game.scene.getScene('BattleScene').buildings.filter((b: any) => b.kind === 'rubble_wall');
+        return walls.length >= 1 && walls[0].progress >= 100;
+      },
+      null,
+      { timeout: 10_000 },
+    );
+
+    // Verify vertical Bastion alignment rotates 90 degrees, horizontal stays 0 degrees
+    const orientationCheck = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const v1 = battle.spawnBuilding('v1', 'rubble_wall', 6, 4, 100);
+      const v2 = battle.spawnBuilding('v2', 'rubble_wall', 6, 5, 100);
+      const h1 = battle.spawnBuilding('h1', 'rubble_wall', 12, 4, 100);
+      const h2 = battle.spawnBuilding('h2', 'rubble_wall', 13, 4, 100);
+      return {
+        v1Angle: v1.sprite.angle,
+        v2Angle: v2.sprite.angle,
+        h1Angle: h1.sprite.angle,
+        h2Angle: h2.sprite.angle,
+      };
+    });
+    expect(orientationCheck.v1Angle).toBe(-64);
+    expect(orientationCheck.v2Angle).toBe(-64);
+    expect(orientationCheck.h1Angle).toBe(26);
+    expect(orientationCheck.h2Angle).toBe(26);
+
+    // Build a Pastizzerija, wait for Builder to finish it, and verify Pastizzi bake cooldown
     const bakeryBtn = await page.evaluate(() => {
       const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
       return game.scene.getScene('HudScene').getBottomButtonBounds().find((b: any) => b.id === 'buildPastizzerija');
@@ -743,6 +790,15 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       };
     });
     await page.touchscreen.tap(bakeryTile.x, bakeryTile.y);
+    await page.waitForFunction(
+      () => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const bakery = game.scene.getScene('BattleScene').buildings.find((b: any) => b.kind === 'pastizzerija');
+        return Boolean(bakery && bakery.progress >= 100);
+      },
+      null,
+      { timeout: 10_000 },
+    );
 
     // Tap Pastizzerija twice in rapid succession -> only 1st manual bake succeeds, 2nd is blocked by cooldown
     const bakeCheck = await page.evaluate(() => {
@@ -760,5 +816,54 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     expect(bakeCheck.cooldown).toBeGreaterThan(0);
 
     expect(consoleErrors).toEqual([]);
+  });
+
+  test('Canonical Maltese terminology is consistent across HUD, radial menus, and Mission Briefings', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // 1. Check Mission 2, 7, 8 briefings use "Ħajt tas-Sejjieħ" (never Bastion/Terraced/Rubble Wall)
+    for (const pin of [
+      { xRatio: 0.56, yRatio: 0.58 }, // Mission 2
+      { xRatio: 0.29, yRatio: 0.24 }, // Mission 7
+      { xRatio: 0.67, yRatio: 0.56 }, // Mission 8
+    ]) {
+      await page.touchscreen.tap(844 * pin.xRatio, 390 * pin.yRatio);
+      const modal = page.getByTestId('mission-briefing-modal');
+      await expect(modal).toBeVisible();
+      await expect(modal).toContainText('Ħajt tas-Sejjieħ');
+      await expect(modal).not.toContainText(/Bastion|Terraced Wall|Rubble Wall/i);
+      await page.locator('#btn-cancel-mission').click();
+    }
+
+    // 2. Launch Mission 7 and verify HUD bottom buttons & objective text use canonical Maltese names
+    await page.touchscreen.tap(844 * 0.29, 390 * 0.24);
+    await page.locator('#btn-start-mission').click();
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 7);
+    });
+
+    const hudLabels = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const hud = game.scene.getScene('HudScene');
+      return {
+        buttons: hud.getBottomButtonBounds().map((b: any) => b.label as string),
+        objective: hud.objectiveText.text as string,
+      };
+    });
+
+    expect(hudLabels.buttons.some((l: string) => l.includes('Pastizzerija'))).toBe(true);
+    expect(hudLabels.buttons.some((l: string) => l.includes('Ħajt tas-Sejjieħ'))).toBe(true);
+    expect(hudLabels.buttons.some((l: string) => l.includes('+Luzzu'))).toBe(true);
+    expect(hudLabels.buttons.join(' ')).not.toMatch(/Rubble Wall|Bastion|Terrace/i);
+    expect(hudLabels.objective).toContain('Ħajt tas-Sejjieħ');
+    expect(hudLabels.objective).not.toMatch(/Terraces|Bastions|Walls/i);
   });
 });

@@ -54,11 +54,12 @@ This document defines the non-negotiable architectural, UX, cultural, and QA rul
   - `limestone`: Honey-gold Globigerina limestone (*Ġebla tal-Franka*) mined from open quarries (*barrieri*).
   - `provisions`: **Pastizzi** (baked at a *Pastizzerija*), *Ħobż biż-Żejt*, olives, and fish.
   - `timber`: Scarce wood gathered from carob/olive trees or coastal trade.
-- **Iconic Maltese Mechanics:**
-  - `Pastizzerija`: Dual-purpose bakery—passively/on-tap bakes Pastizzi (adds `provisions`, increments the 3-star bake counter) and triggers a 15-second `+40%` movement/gather speed aura for nearby units.
-  - `Luzzu`: Brightly painted traditional boat (yellow, red, blue, green) with the **Eye of Horus (*Għajn*)** on the bow for coastal fishing and clearing fog of war.
-  - `Ħajt tas-Sejjieħ`: Fast-to-build dry-stone rubble walls that slow enemy movement and protect quarries/temples.
-  - `Torri`: Coastal watchtowers (De Redin / Wignacourt style) that reveal wide coastal fog of war and fire warning beacons.
+- **Iconic Maltese Mechanics & Canonical Terminology:**
+  - Use **one consistent Maltese term** for every object/structure across all UI surfaces (bottom HUD, radial menus, mission objectives, banners, and briefings—never mix synonyms like `Rubble Wall` / `Bastion` / `Terraces`):
+    - `Pastizzerija`: Dual-purpose bakery—passively/on-tap bakes `Pastizzi` (adds `provisions`, increments the 3-star bake counter) and triggers a 15-second `+40%` movement/gather speed aura for nearby units.
+    - `Luzzu`: Brightly painted traditional boat (yellow, red, blue, green) with the **Eye of Horus (*Għajn*)** on the bow for coastal fishing, rescue, and clearing fog of war.
+    - `Ħajt tas-Sejjieħ`: Dry-stone rubble walls that slow enemy movement and protect quarries/temples (always labeled **`Ħajt tas-Sejjieħ`** in HUD, radial menus, and mission tasks).
+    - `Torri`: Coastal watchtowers (De Redin / Wignacourt style) that reveal wide coastal fog of war and fire warning beacons.
 - **3-Star Mastery & Heritage Codex:**
   - Every mission has 3 distinct mastery stars to encourage waiting-room replayability.
   - Concise 2-sentence kid-friendly **Heritage Codex** cards unlock dynamically when players build or discover Maltese icons.
