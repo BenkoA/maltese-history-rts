@@ -253,16 +253,34 @@ export const ModalOverlay = {
             .join('')
         : '';
 
+    const completedCount = params.starChecks.filter(Boolean).length;
+    const totalTasks = params.starChecks.length;
+    const headingText =
+      completedCount === totalTasks
+        ? `Victory! All ${completedCount}/${totalTasks} Tasks Completed — ${params.missionTitle}`
+        : `${completedCount}/${totalTasks} Tasks Completed — ${params.missionTitle}`;
+
+    const subtitleHtml =
+      completedCount === totalTasks
+        ? `<p>Amazing work! You mastered every challenge in this mission.</p>`
+        : `<p>Temple raised! Close this popup to keep playing and finish the remaining tasks.</p>`;
+
+    const actionButtonHtml =
+      completedCount === totalTasks
+        ? `<button class="malta-btn malta-btn-primary" id="btn-victory-map">Return to Archipelago</button>`
+        : `<button class="malta-btn malta-btn-primary" id="btn-continue-mission">Continue Mission</button>`;
+
     const root = getModalRoot();
     root.innerHTML = `
       <div class="malta-backdrop" data-testid="victory-modal">
         <div class="malta-modal">
-          <h2>Victory! ${params.missionTitle}</h2>
+          <h2>${headingText}</h2>
+          ${subtitleHtml}
           <div class="malta-star-row">${'⭐'.repeat(params.stars)}${'☆'.repeat(3 - params.stars)}</div>
           ${starsHtml}
           ${codexHtml}
           <div class="malta-btn-row">
-            <button class="malta-btn malta-btn-primary" id="btn-victory-map">Return to Archipelago</button>
+            ${actionButtonHtml}
           </div>
         </div>
       </div>
@@ -272,6 +290,11 @@ export const ModalOverlay = {
       FeedbackManager.play('tap');
       this.close();
       params.onContinue();
+    });
+
+    document.getElementById('btn-continue-mission')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      this.close();
     });
   },
 };

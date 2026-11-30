@@ -144,11 +144,16 @@ export class TouchInputController {
     if (items.length === 0) return;
 
     const container = this.scene.add.container(worldX, worldY).setDepth(200);
-    const ring = this.scene.add.circle(0, 0, 62, 0x0d2538, 0.25);
+    container.setData(
+      'labels',
+      items.map((item) => item.label),
+    );
+    const ring = this.scene.add.circle(0, 0, 72, 0x0d2538, 0.25);
     ring.setStrokeStyle(2, 0xe6b84c, 0.75);
     container.add(ring);
 
-    const radius = 64;
+    const radius = 74;
+    const btnRadius = Math.max(32, MIN_TOUCH_HITBOX / 2);
     const step = (Math.PI * 2) / items.length;
     const startAngle = -Math.PI / 2;
 
@@ -158,17 +163,17 @@ export class TouchInputController {
       const by = Math.sin(angle) * radius;
 
       const btn = this.scene.add
-        .circle(bx, by, MIN_TOUCH_HITBOX / 2, item.color, 0.96)
+        .circle(bx, by, btnRadius, item.color, 0.96)
         .setStrokeStyle(2, 0xfff8e7, 0.95)
         .setInteractive({ useHandCursor: true });
 
       const txt = this.scene.add
         .text(bx, by, item.label, {
-          fontSize: '11px',
+          fontSize: '10px',
           fontStyle: 'bold',
           color: '#ffffff',
           align: 'center',
-          wordWrap: { width: 44 },
+          wordWrap: { width: btnRadius * 2 - 6 },
         })
         .setOrigin(0.5);
 

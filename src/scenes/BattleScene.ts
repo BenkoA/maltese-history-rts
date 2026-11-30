@@ -78,7 +78,8 @@ export class BattleScene extends Phaser.Scene {
   private missionId = 1;
   private elapsedSeconds = 0;
   private luzzuDamaged = false;
-  private victoryTriggered = false;
+  private templeMilestoneShown = false;
+  private allTasksCompleted = false;
 
   private units: UnitEntity[] = [];
   private buildings: BuildingEntity[] = [];
@@ -107,7 +108,8 @@ export class BattleScene extends Phaser.Scene {
     this.difficulty = resumeSnapshot?.difficulty ?? SaveManager.getDifficulty();
     this.elapsedSeconds = resumeSnapshot?.elapsedSeconds ?? 0;
     this.luzzuDamaged = resumeSnapshot?.luzzuDamaged ?? false;
-    this.victoryTriggered = false;
+    this.templeMilestoneShown = false;
+    this.allTasksCompleted = false;
     this.units = [];
     this.buildings = [];
     this.nodes = [];
@@ -405,6 +407,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (unit.kind === 'builder') {
+      const bakeryCost = this.formatCostLabel(BUILDING_COSTS.pastizzerija);
       this.touchController.showRadialMenu(unit.sprite.x, unit.sprite.y, [
         {
           id: 'quarry',
@@ -417,13 +420,13 @@ export class BattleScene extends Phaser.Scene {
         },
         {
           id: 'pastizzerija',
-          label: 'Bakery',
+          label: `Bakery\n${bakeryCost}`,
           color: 0xb45309,
           onSelect: () => this.tryBuildStructure('pastizzerija'),
         },
         {
           id: 'temple',
-          label: 'Temple',
+          label: 'Temple\n10🪨/step',
           color: 0x15803d,
           onSelect: () => {
             const temple = this.buildings.find((b) => b.kind === 'megalith_temple');
@@ -466,16 +469,18 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (building.kind === 'camp') {
+      const builderCost = this.formatCostLabel(UNIT_COSTS.builder);
+      const guardCost = this.formatCostLabel(UNIT_COSTS.militia);
       this.touchController.showRadialMenu(building.sprite.x, building.sprite.y, [
         {
           id: 'train_builder',
-          label: '+Builder',
+          label: `+Builder\n${builderCost}`,
           color: 0x1d4ed8,
           onSelect: () => this.tryTrainUnit('builder'),
         },
         {
           id: 'train_militia',
-          label: '+Guard',
+          label: `+Guard\n${guardCost}`,
           color: 0xb91c1c,
           onSelect: () => this.tryTrainUnit('militia'),
         },
@@ -668,6 +673,13 @@ export class BattleScene extends Phaser.Scene {
     FeedbackManager.vibrate(15);
     this.showBanner(`Fresh Pastizzi baked! (${this.economy.getPastizziBaked()}/${PASTIZZI_TARGET_BATCHES})`);
     this.emitHudState();
+    if (
+      this.templeMilestoneShown &&
+      !this.allTasksCompleted &&
+      this.economy.getPastizziBaked() >= PASTIZZI_TARGET_BATCHES
+    ) {
+      this.triggerVictory();
+    }
   }
 
   private selectOnlyUnit(unitId: string): void {
@@ -721,7 +733,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   public update(_time: number, delta: number): void {
-    if (this.victoryTriggered) return;
+    if (this.allTasksCompleted) return;
 
     this.elapsedSeconds += delta / 1000;
     this.economy.update(delta);
@@ -741,6 +753,13 @@ export class BattleScene extends Phaser.Scene {
         this.autoBakeTimerMs = 0;
         this.economy.bakePastizziBatch();
         FeedbackManager.play('bakery');
+        if (
+          this.templeMilestoneShown &&
+          !this.allTasksCompleted &&
+          this.economy.getPastizziBaked() >= PASTIZZI_TARGET_BATCHES
+        ) {
+          this.triggerVictory();
+        }
       }
     }
 
@@ -921,16 +940,19 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private triggerVictory(): void {
-    if (this.victoryTriggered) return;
-    this.victoryTriggered = true;
+    if (this.allTasksCompleted) return;
+    this.templeMilestoneShown = true;
 
     const star1 = true;
     const star2 = this.economy.getPastizziBaked() >= PASTIZZI_TARGET_BATCHES;
-    const star3 = this.elapsedSeconds <= 600 && !this.luzzuDamaged;
+    const star3 = star1 && star2 && this.elapsedSeconds <= 600 && !this.luzzuDamaged;
     const stars = (star1 ? 1 : 0) + (star2 ? 1 : 0) + (star3 ? 1 : 0);
 
     SaveManager.recordMissionStars(this.missionId, stars);
-    SaveManager.clearActiveMission();
+    if (stars === 3) {
+      this.allTasksCompleted = true;
+      SaveManager.clearActiveMission();
+    }
 
     const mission = CAMPAIGN_MISSIONS[0];
     const newlyUnlocked = mission.codexIds
@@ -1008,6 +1030,14 @@ export class BattleScene extends Phaser.Scene {
       })),
       savedAt: Date.now(),
     };
+  }
+
+  private formatCostLabel(cost: { limestone: number; provisions: number; timber: number }): string {
+    const parts: string[] = [];
+    if (cost.limestone > 0) parts.push(`${cost.limestone}🪨`);
+    if (cost.provisions > 0) parts.push(`${cost.provisions}🥐`);
+    if (cost.timber > 0) parts.push(`${cost.timber}🪵`);
+    return parts.join(' ');
   }
 
   private tileToWorld(tx: number, ty: number): { x: number; y: number } {

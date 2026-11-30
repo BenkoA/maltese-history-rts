@@ -57,12 +57,13 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       return Boolean(game && game.scene.isActive('BattleScene') && game.scene.isActive('HudScene'));
     });
 
-    // 4. Verify onboarding pointer exists, then tap builder_1 and quarry_1 in screen space
+    // 4. Verify onboarding pointer exists, tap builder -> verify radial costs, then tap quarry
     const coords = await page.evaluate(() => {
       const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
       const battle = game.scene.getScene('BattleScene');
       const cam = battle.cameras.main;
       const builder = battle.units.find((u: any) => u.kind === 'builder');
+      const camp = battle.buildings.find((b: any) => b.kind === 'camp');
       const quarry = battle.nodes.find((n: any) => n.kind === 'quarry');
       return {
         hasOnboarding: Boolean(battle.onboardingPointer),
@@ -70,6 +71,10 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
         builderScreen: {
           x: (builder.sprite.x - cam.scrollX) * cam.zoom,
           y: (builder.sprite.y - cam.scrollY) * cam.zoom,
+        },
+        campScreen: {
+          x: (camp.sprite.x - cam.scrollX) * cam.zoom,
+          y: (camp.sprite.y - cam.scrollY) * cam.zoom,
         },
         quarryScreen: {
           x: (quarry.sprite.x - cam.scrollX) * cam.zoom,
@@ -80,8 +85,26 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
 
     expect(coords.hasOnboarding).toBe(true);
 
-    // Tap builder, then tap quarry (context-sensitive tap-to-act)
+    // Tap camp (Mdina Gate) and verify Builder & Guard resource costs are shown
+    await page.touchscreen.tap(coords.campScreen.x, coords.campScreen.y);
+    const campRadialLabels = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      return battle.touchController.radialContainer?.getData('labels') ?? [];
+    });
+    expect(campRadialLabels).toContain('+Builder\n35🥐 10🪵');
+    expect(campRadialLabels).toContain('+Guard\n15🪨 40🥐 15🪵');
+
+    // Tap builder, verify Bakery & Temple resource costs are shown, then tap quarry
     await page.touchscreen.tap(coords.builderScreen.x, coords.builderScreen.y);
+    const builderRadialLabels = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      return battle.touchController.radialContainer?.getData('labels') ?? [];
+    });
+    expect(builderRadialLabels).toContain('Bakery\n40🪨 25🪵');
+    expect(builderRadialLabels).toContain('Temple\n10🪨/step');
+
     await page.touchscreen.tap(coords.quarryScreen.x, coords.quarryScreen.y);
 
     // Wait for limestone to increase from gathering

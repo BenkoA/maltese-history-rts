@@ -113,7 +113,7 @@ export class HudScene extends Phaser.Scene {
       btnY,
       118,
       48,
-      `+Luzzu (${UNIT_COSTS.luzzu.timber}🪵)`,
+      `+Luzzu (${UNIT_COSTS.luzzu.provisions}🥐/${UNIT_COSTS.luzzu.timber}🪵)`,
       0x0369a1,
       () => {
         this.game.events.emit('hud:action', 'trainLuzzu');
