@@ -1,0 +1,257 @@
+import Phaser from 'phaser';
+import { ATLAS_IMAGE_PATH, ATLAS_JSON_PATH, ATLAS_KEY, FRAME_KEYS } from '../config/gameConfig';
+
+export function resolveSpriteTexture(
+  scene: Phaser.Scene,
+  frameKey: string,
+  fallbackKey: string,
+): { key: string; frame?: string } {
+  if (scene.textures.exists(ATLAS_KEY)) {
+    const atlas = scene.textures.get(ATLAS_KEY);
+    if (atlas.has(frameKey)) {
+      return { key: ATLAS_KEY, frame: frameKey };
+    }
+  }
+  return { key: fallbackKey };
+}
+
+export class BootScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'BootScene' });
+  }
+
+  public preload(): void {
+    // Procedural fallbacks are always ready; atlas is loaded in create() only if present
+  }
+
+  public async create(): Promise<void> {
+    this.createProceduralFallbacks();
+    await this.tryLoadOptionalAtlas();
+    this.scene.start('ArchipelagoMapScene');
+  }
+
+  private async tryLoadOptionalAtlas(): Promise<void> {
+    try {
+      const res = await fetch(ATLAS_JSON_PATH);
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        return;
+      }
+      const json = (await res.json()) as { frames?: Record<string, unknown> };
+      if (!json || typeof json !== 'object' || !json.frames) {
+        return;
+      }
+      await new Promise<void>((resolve) => {
+        this.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
+        this.load.once(Phaser.Loader.Events.FILE_LOAD_ERROR, () => resolve());
+        this.load.atlas(ATLAS_KEY, ATLAS_IMAGE_PATH, json);
+        this.load.start();
+      });
+    } catch {
+      // No packed atlas yet; procedural textures remain active
+    }
+  }
+
+  private createProceduralFallbacks(): void {
+    this.makeBuilderTexture();
+    this.makeLuzzuTexture();
+    this.makeMilitiaTexture();
+    this.makeRaiderTexture();
+    this.makeQuarryTexture();
+    this.makeOliveTreeTexture();
+    this.makeFishShoalTexture();
+    this.makeCampTexture();
+    this.makePastizzerijaTexture();
+    this.makeRubbleWallTexture();
+    this.makeTorriTexture();
+    this.makeTempleTexture();
+    this.makePointerTexture();
+  }
+
+  private makeBuilderTexture(): void {
+    if (this.textures.exists(FRAME_KEYS.builder)) return;
+    const g = this.add.graphics();
+    // Tunic & limestone dust apron
+    g.fillStyle(0xd97706, 1);
+    g.fillRoundedRect(14, 18, 20, 22, 6);
+    // Head
+    g.fillStyle(0xf3c69f, 1);
+    g.fillCircle(24, 13, 8);
+    // Sun hat
+    g.fillStyle(0xf2dfb3, 1);
+    g.fillEllipse(24, 8, 22, 7);
+    // Chisel tool
+    g.fillStyle(0x94a3b8, 1);
+    g.fillRect(34, 18, 4, 16);
+    g.generateTexture('tex_builder', 48, 48);
+    g.destroy();
+  }
+
+  private makeLuzzuTexture(): void {
+    const g = this.add.graphics();
+    // Bright Maltese Luzzu hull (yellow, blue, red stripes)
+    g.fillStyle(0xe6b84c, 1);
+    g.fillRoundedRect(4, 18, 40, 18, 8);
+    g.fillStyle(0x1d4ed8, 1);
+    g.fillRect(8, 22, 32, 6);
+    g.fillStyle(0xd64045, 1);
+    g.fillRect(10, 28, 28, 5);
+    // Eye of Horus (Għajn) on bow
+    g.fillStyle(0xfff8e7, 1);
+    g.fillCircle(37, 24, 4);
+    g.fillStyle(0x0d2538, 1);
+    g.fillCircle(37, 24, 2);
+    // Lateen sail
+    g.fillStyle(0xfff8e7, 1);
+    g.fillTriangle(22, 6, 22, 20, 36, 18);
+    g.generateTexture('tex_luzzu', 48, 48);
+    g.destroy();
+  }
+
+  private makeMilitiaTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0xb91c1c, 1);
+    g.fillRoundedRect(14, 18, 20, 22, 5);
+    g.fillStyle(0xf3c69f, 1);
+    g.fillCircle(24, 13, 7);
+    g.fillStyle(0xe2e8f0, 1);
+    g.fillCircle(12, 27, 7);
+    g.fillRect(34, 10, 3, 28);
+    g.generateTexture('tex_militia', 48, 48);
+    g.destroy();
+  }
+
+  private makeRaiderTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0x4c1d95, 1);
+    g.fillRoundedRect(14, 18, 20, 22, 5);
+    g.fillStyle(0xe2b89b, 1);
+    g.fillCircle(24, 13, 7);
+    g.fillStyle(0xf43f5e, 1);
+    g.fillTriangle(17, 9, 24, 2, 31, 9);
+    g.generateTexture('tex_raider', 48, 48);
+    g.destroy();
+  }
+
+  private makeQuarryTexture(): void {
+    const g = this.add.graphics();
+    // Honey-gold Globigerina limestone stepped blocks
+    g.fillStyle(0xd4a343, 1);
+    g.fillRoundedRect(4, 14, 40, 28, 6);
+    g.fillStyle(0xf2dfb3, 1);
+    g.fillRoundedRect(8, 10, 24, 18, 4);
+    g.fillStyle(0xe6b84c, 1);
+    g.fillRect(22, 20, 18, 14);
+    g.lineStyle(2, 0x92671d, 1);
+    g.strokeRect(8, 10, 24, 18);
+    g.generateTexture('tex_quarry', 48, 48);
+    g.destroy();
+  }
+
+  private makeOliveTreeTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0x6b4423, 1);
+    g.fillRect(20, 24, 8, 18);
+    g.fillStyle(0x4d7c0f, 1);
+    g.fillCircle(24, 18, 14);
+    g.fillStyle(0x84cc16, 0.85);
+    g.fillCircle(18, 15, 8);
+    g.fillCircle(30, 16, 7);
+    g.generateTexture('tex_olive_tree', 48, 48);
+    g.destroy();
+  }
+
+  private makeFishShoalTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0x38bdf8, 0.45);
+    g.fillCircle(24, 24, 18);
+    g.fillStyle(0xe0f2fe, 1);
+    g.fillEllipse(18, 20, 10, 5);
+    g.fillEllipse(29, 26, 10, 5);
+    g.fillEllipse(22, 31, 8, 4);
+    g.generateTexture('tex_fish_shoal', 48, 48);
+    g.destroy();
+  }
+
+  private makeCampTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0x92400e, 1);
+    g.fillTriangle(8, 40, 24, 10, 40, 40);
+    g.fillStyle(0xf2dfb3, 1);
+    g.fillTriangle(14, 40, 24, 18, 34, 40);
+    g.fillStyle(0xd64045, 1);
+    g.fillRect(23, 4, 2, 10);
+    g.fillTriangle(25, 4, 35, 8, 25, 12);
+    g.generateTexture('tex_camp', 48, 48);
+    g.destroy();
+  }
+
+  private makePastizzerijaTexture(): void {
+    const g = this.add.graphics();
+    // Warm limestone shop with terracotta awning & golden pastry sign
+    g.fillStyle(0xf2dfb3, 1);
+    g.fillRoundedRect(6, 14, 36, 28, 4);
+    g.fillStyle(0xc93b3b, 1);
+    g.fillRect(4, 10, 40, 10);
+    g.fillStyle(0xe6b84c, 1);
+    g.fillEllipse(24, 28, 16, 10);
+    g.fillStyle(0x78350f, 1);
+    g.fillRect(19, 32, 10, 10);
+    g.generateTexture('tex_pastizzerija', 48, 48);
+    g.destroy();
+  }
+
+  private makeRubbleWallTexture(): void {
+    const g = this.add.graphics();
+    // Dry-stone Ħajt tas-Sejjieħ stacked boulders
+    g.fillStyle(0xa89f91, 1);
+    g.fillRoundedRect(4, 18, 40, 20, 5);
+    g.fillStyle(0xd6cfc2, 1);
+    g.fillCircle(12, 24, 6);
+    g.fillCircle(24, 22, 7);
+    g.fillCircle(35, 25, 6);
+    g.fillStyle(0x78716c, 1);
+    g.fillCircle(18, 32, 5);
+    g.fillCircle(30, 32, 5);
+    g.generateTexture('tex_rubble_wall', 48, 48);
+    g.destroy();
+  }
+
+  private makeTorriTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0xe7d2a2, 1);
+    g.fillRect(14, 12, 20, 32);
+    g.fillStyle(0xc9a86a, 1);
+    g.fillRect(11, 8, 26, 6);
+    g.fillStyle(0xf97316, 1);
+    g.fillCircle(24, 5, 5);
+    g.generateTexture('tex_torri', 48, 48);
+    g.destroy();
+  }
+
+  private makeTempleTexture(): void {
+    const g = this.add.graphics();
+    // Monumental Megalithic trilithon stones
+    g.fillStyle(0xc8a45c, 1);
+    g.fillRoundedRect(6, 18, 12, 36, 3);
+    g.fillRoundedRect(46, 18, 12, 36, 3);
+    g.fillStyle(0xf2dfb3, 1);
+    g.fillRoundedRect(2, 10, 60, 14, 4);
+    g.fillStyle(0xe6b84c, 1);
+    g.fillCircle(32, 38, 8);
+    g.generateTexture('tex_megalith_temple', 64, 64);
+    g.destroy();
+  }
+
+  private makePointerTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0xfff8e7, 1);
+    g.lineStyle(3, 0x0d2538, 1);
+    g.fillCircle(20, 20, 14);
+    g.strokeCircle(20, 20, 14);
+    g.fillStyle(0xe6b84c, 1);
+    g.fillTriangle(20, 6, 28, 22, 12, 22);
+    g.generateTexture('tex_pointer', 40, 40);
+    g.destroy();
+  }
+}

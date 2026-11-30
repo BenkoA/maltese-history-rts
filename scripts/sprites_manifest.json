@@ -1,0 +1,57 @@
+{
+  "api_url": "http://127.0.0.1:7860/sdapi/v1/txt2img",
+  "output_dir": "raw_assets",
+  "defaults": {
+    "width": 512,
+    "height": 512,
+    "steps": 28,
+    "cfg_scale": 7.0,
+    "sampler_name": "DPM++ 2M Karras",
+    "seed": -1,
+    "batch_size": 1,
+    "style_suffix": ", isolated on solid pure white background #FFFFFF, 2.5D top-down isometric game sprite, clean ink outlines, warm Mediterranean watercolor illustration style, no ground shadow, centered",
+    "negative_prompt": "cast shadow, drop shadow, ground plane, grass background, blue sky, frame, border, text, watermark, photorealistic, 3d render, dark muddy colors, blurry, cropped edges, multiple objects"
+  },
+  "sprites": [
+    {
+      "id": "luzzu_boat_01",
+      "prompt": "Traditional Maltese Luzzu wooden fishing boat painted in bright cadmium yellow, crimson red, cobalt blue and green stripes, Eye of Horus painted on the curved bow, small wooden oars"
+    },
+    {
+      "id": "pastizzerija_01",
+      "prompt": "Traditional Maltese honey-colored limestone village bakery Pastizzerija, wooden green shuttered window, stone oven chimney with small puff of smoke, wicker baskets filled with golden flaky pastizzi pastries outside"
+    },
+    {
+      "id": "limestone_quarry_01",
+      "prompt": "Open-pit Maltese Globigerina limestone quarry barriera, stepped honey-gold cut stone blocks, small wooden crane hoist, mason chisel tools"
+    },
+    {
+      "id": "hajt_sejjieh_01",
+      "prompt": "Segment of traditional Maltese dry-stone rubble wall hajt tas-sejjieh made of stacked irregular pale limestone rocks, tiny green prickly pear cactus growing beside it"
+    },
+    {
+      "id": "torri_watchtower_01",
+      "prompt": "17th-century Maltese coastal watchtower Torri De Redin, square honey-gold limestone tower with sloped battered base, rooftop parapet and small iron fire beacon"
+    },
+    {
+      "id": "megalith_temple_01",
+      "prompt": "Neolithic Maltese Megalithic temple Hagar Qim, massive upright weathered honey-gold limestone slabs forming a trilithon doorway and curved stone apse"
+    },
+    {
+      "id": "maltese_builder_01",
+      "prompt": "Chibi-proportioned Maltese village stone mason builder wearing cream linen tunic, woven straw hat, leather apron, holding a wooden mallet and stone block"
+    },
+    {
+      "id": "knight_hospitaller_01",
+      "prompt": "Chibi-proportioned 16th-century Knight of St John Hospitaller soldier, bright red surcoat with white eight-pointed Maltese cross, steel morion helmet, holding a halberd and round shield"
+    },
+    {
+      "id": "olive_grove_01",
+      "prompt": "Cluster of two gnarled Mediterranean olive trees with silvery-sage foliage and dark olives, small wicker harvest basket underneath"
+    },
+    {
+      "id": "mdina_gate_01",
+      "prompt": "Fortified entrance gate of Mdina Silent City Malta, baroque honey-gold limestone archway with carved coats of arms, heavy timber doors, stone bridge ramp"
+    }
+  ]
+}
