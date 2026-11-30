@@ -19,6 +19,8 @@
 | `provisions` | *Pastizzi*, *Ħobż biż-Żejt*, Olives, Fish | *Pastizzerija* bakery, *Luzzu* coastal fishing, olive groves | Trains units, fuels Pastizzi speed boosts |
 | `timber` | Carob & Olive Wood | Carob/olive trees, coastal trade | Builds *Luzzu* boats, scaffolds, and siege defenses |
 
+> **Resource Node Visibility:** Every gatherable resource node on the map (limestone quarries, olive/carob trees, fish shoals) displays its live remaining vs. full capacity (`remaining/maxRemaining`, e.g. `342/350`), updating as builders and *Luzzu* boats harvest.
+
 ### Iconic Units & Structures
 1. **Maltese Builder (*Bennej*):** Gathers `limestone` and `timber`, constructs structures, and raises megaliths.
 2. **Maltese Militia / Sentinel (*Għassies*):** Defensive/tactical unit for Commander Mode and Missions 2–5.

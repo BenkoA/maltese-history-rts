@@ -85,6 +85,23 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
 
     expect(coords.hasOnboarding).toBe(true);
 
+    // Verify every resource node on the map displays remaining/max capacity (e.g., 350/350, 220/220, 300/300)
+    const initialNodeLabels = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      return battle.nodes.map((n: any) => ({
+        id: n.id,
+        kind: n.kind,
+        remaining: n.remaining,
+        maxRemaining: n.maxRemaining,
+        labelText: n.remainingLabel?.text,
+      }));
+    });
+    expect(initialNodeLabels.length).toBeGreaterThanOrEqual(6);
+    for (const node of initialNodeLabels) {
+      expect(node.labelText).toBe(`${node.remaining}/${node.maxRemaining}`);
+    }
+
     // Tap camp (Mdina Gate) and verify Builder & Guard resource costs are shown
     await page.touchscreen.tap(coords.campScreen.x, coords.campScreen.y);
     const campRadialLabels = await page.evaluate(() => {
@@ -107,12 +124,17 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
 
     await page.touchscreen.tap(coords.quarryScreen.x, coords.quarryScreen.y);
 
-    // Wait for limestone to increase from gathering
+    // Wait for limestone to increase AND quarry remaining/max label to decrease
     await page.waitForFunction(
       (initial) => {
         const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
         const battle = game.scene.getScene('BattleScene');
-        return battle.economy.getResources().limestone > initial;
+        const quarry = battle.nodes.find((n: any) => n.kind === 'quarry');
+        return (
+          battle.economy.getResources().limestone > initial &&
+          quarry.remaining < quarry.maxRemaining &&
+          quarry.remainingLabel.text === `${quarry.remaining}/${quarry.maxRemaining}`
+        );
       },
       coords.initialLimestone,
       { timeout: 15_000 },

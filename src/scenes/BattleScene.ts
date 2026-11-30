@@ -67,6 +67,8 @@ interface NodeEntity {
   ty: number;
   sprite: Phaser.GameObjects.Image;
   remaining: number;
+  maxRemaining: number;
+  remainingLabel: Phaser.GameObjects.Text;
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -256,7 +258,7 @@ export class BattleScene extends Phaser.Scene {
 
   private spawnInitialMission1Entities(): void {
     for (const n of MISSION1_NODES) {
-      this.spawnNode(n.id, n.kind, n.tx, n.ty, n.remaining);
+      this.spawnNode(n.id, n.kind, n.tx, n.ty, n.remaining, n.remaining);
     }
 
     this.spawnBuilding('camp_1', 'camp', MISSION1_CAMP_TILE.tx, MISSION1_CAMP_TILE.ty, 100);
@@ -280,7 +282,9 @@ export class BattleScene extends Phaser.Scene {
 
   private restoreFromSnapshot(snap: ActiveMissionSnapshot): void {
     for (const n of snap.nodes) {
-      this.spawnNode(n.id, n.kind, n.tx, n.ty, n.remaining);
+      const def = MISSION1_NODES.find((m) => m.id === n.id);
+      const maxRem = n.maxRemaining ?? def?.remaining ?? n.remaining;
+      this.spawnNode(n.id, n.kind, n.tx, n.ty, n.remaining, maxRem);
     }
     for (const b of snap.buildings) {
       this.spawnBuilding(b.id, b.kind, b.tx, b.ty, b.progress, b.hp);
@@ -300,6 +304,7 @@ export class BattleScene extends Phaser.Scene {
     tx: number,
     ty: number,
     remaining: number,
+    maxRemaining = remaining,
   ): NodeEntity {
     const pos = this.tileToWorld(tx, ty);
     const tex = resolveSpriteTexture(this, FRAME_KEYS[kind], `tex_${kind}`);
@@ -309,7 +314,27 @@ export class BattleScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .setDepth(20);
 
-    const node: NodeEntity = { id, kind, tx, ty, sprite, remaining };
+    const remainingLabel = this.add
+      .text(pos.x, pos.y + 22, `${remaining}/${maxRemaining}`, {
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fff8e7',
+        backgroundColor: 'rgba(13,37,56,0.82)',
+        padding: { x: 4, y: 1 },
+      })
+      .setOrigin(0.5)
+      .setDepth(21);
+
+    const node: NodeEntity = {
+      id,
+      kind,
+      tx,
+      ty,
+      sprite,
+      remaining,
+      maxRemaining,
+      remainingLabel,
+    };
     sprite.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       pointer.event.stopPropagation();
       this.handleNodeTap(node);
@@ -537,6 +562,13 @@ export class BattleScene extends Phaser.Scene {
       );
       if (fallback) this.selectOnlyUnit(fallback.id);
     }
+    const labelPrefix =
+      node.kind === 'quarry'
+        ? 'Limestone Quarry'
+        : node.kind === 'olive_tree'
+          ? 'Olive Grove'
+          : 'Fish Shoal';
+    this.showBanner(`${labelPrefix}: ${node.remaining}/${node.maxRemaining}`);
     this.orderSelectedToNode(node);
   }
 
@@ -1289,6 +1321,10 @@ export class BattleScene extends Phaser.Scene {
             unit.gatherTimerMs = 0;
             const amount = 8;
             node.remaining = Math.max(0, node.remaining - amount);
+            node.remainingLabel.setText(`${node.remaining}/${node.maxRemaining}`);
+            if (node.remaining === 0) {
+              node.sprite.setAlpha(0.4);
+            }
             if (node.kind === 'quarry') {
               this.economy.add('limestone', amount);
               this.stats.limestoneGathered += amount;
@@ -1604,6 +1640,7 @@ export class BattleScene extends Phaser.Scene {
         tx: n.tx,
         ty: n.ty,
         remaining: n.remaining,
+        maxRemaining: n.maxRemaining,
       })),
       savedAt: Date.now(),
     };

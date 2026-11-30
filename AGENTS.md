@@ -28,6 +28,7 @@ This document defines the non-negotiable architectural, UX, cultural, and QA rul
   - Every interactive unit and building MUST have at least a `48x48px` touch hitbox.
   - **Tap-to-Select:** Opens a clean, thumb-sized **radial action ring** around the selected entity.
   - **Always Display Resource Costs:** Every build, train, or upgrade button—both in radial action rings and HUD quick-build bars—MUST display its exact resource cost (e.g., `40🪨 25🪵`, `10🪨/step`, `35🥐 10🪵`) so players see affordability before tapping.
+  - **Always Display Resource Node Capacity (`remaining/max`):** Every gatherable resource node on the map (limestone quarries, olive/carob trees, fish shoals) MUST display its remaining vs. full amount (`remaining/maxRemaining`, e.g., `342/350`) and update live as units gather.
   - **Context-Sensitive Tap-to-Act:** Tapping a builder and then tapping a limestone quarry, olive/carob tree, fishing spot, or construction site issues the gather/build order automatically.
   - **Squad & Quick-Action Buttons:** Large bottom-corner buttons ("All Builders", "All Warriors", "Build Pastizzerija", "Build Rubble Wall") plus smooth pinch-to-zoom, mouse-wheel zoom, and single-finger drag-pan.
 - **Hybrid UI Architecture:**

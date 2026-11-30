@@ -74,6 +74,7 @@ export interface SavedNodeState {
   tx: number;
   ty: number;
   remaining: number;
+  maxRemaining?: number;
 }
 
 export interface ActiveMissionSnapshot {
