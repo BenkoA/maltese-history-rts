@@ -34,6 +34,7 @@ export const PASTIZZI_AURA_DURATION_MS = 15_000;
 export const PASTIZZI_SPEED_MULTIPLIER = 1.4;
 export const PASTIZZI_BATCH_PROVISIONS = 25;
 export const PASTIZZI_TARGET_BATCHES = 8;
+export const PASTIZZI_BAKE_COOLDOWN_MS = 10_000;
 
 export const FRAME_KEYS = {
   builder: 'maltese_builder_01',

@@ -318,6 +318,43 @@ export const ModalOverlay = {
     });
   },
 
+  showMissionInfoModal(
+    mission: MissionMetadata,
+    taskDone: [boolean, boolean, boolean],
+    onClose: () => void,
+  ): void {
+    const tasksHtml = mission.starLabels
+      .map((label, idx) => {
+        const icon = taskDone[idx] ? '✅' : idx === 0 ? '🎯' : '⭐';
+        return `<div style="margin-bottom:6px;">${icon} <span>${label}</span></div>`;
+      })
+      .join('');
+
+    const root = getModalRoot();
+    root.innerHTML = `
+      <div class="malta-backdrop" data-testid="mission-info-modal">
+        <div class="malta-modal">
+          <h2>🎯 ${mission.title}</h2>
+          <p style="color:#e6b84c;font-weight:700;margin-bottom:6px;">${mission.era} · ${mission.location}</p>
+          <p>${mission.shortHook}</p>
+          <div class="malta-codex-card">
+            <h3>Mission Goals</h3>
+            ${tasksHtml}
+          </div>
+          <div class="malta-btn-row">
+            <button class="malta-btn malta-btn-primary" id="btn-close-mission-info">Resume Mission</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-close-mission-info')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      this.close();
+      onClose();
+    });
+  },
+
   showMissionBriefingModal(
     mission: MissionMetadata,
     isPlayable: boolean,

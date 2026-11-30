@@ -29,6 +29,7 @@ export interface HudStatePayload {
   resources: ResourceBag;
   templeProgress: number;
   pastizziBaked: number;
+  bakeCooldownSec?: number;
   wallsBuilt?: number;
   torriBuilt?: number;
   truceRemainingSeconds?: number;
@@ -79,7 +80,9 @@ export class HudScene extends Phaser.Scene {
   private selectionTrayContainer!: Phaser.GameObjects.Container;
   private lastSelectedSignature = '';
   private edgeArrowContainer!: Phaser.GameObjects.Container;
+  private bakeButtonText: Phaser.GameObjects.Text | null = null;
   private bottomButtonBounds: HudButtonBound[] = [];
+  private missionInfoBtnBounds = { x: 0, y: 0, w: 44, h: 44 };
   private lastHudState: HudStatePayload | null = null;
 
   constructor() {
@@ -203,6 +206,30 @@ export class HudScene extends Phaser.Scene {
     const mmY = 62;
     this.minimapBounds = { x: mmX, y: mmY, w: mmW, h: mmH };
 
+    // Tiny Mission Info icon button (so kids can re-check mission goals anytime)
+    const infoX = isNarrow ? mmX - 28 : width - 196;
+    const infoY = isNarrow ? 84 : 28;
+    const infoSize = isNarrow ? 40 : 44;
+    this.missionInfoBtnBounds = {
+      x: infoX - infoSize / 2,
+      y: infoY - infoSize / 2,
+      w: infoSize,
+      h: infoSize,
+    };
+    const infoBg = this.add
+      .rectangle(infoX, infoY, infoSize, infoSize, 0x1e3a5f, 0.96)
+      .setStrokeStyle(2, 0xe6b84c)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(13);
+    this.add
+      .text(infoX, infoY, '🎯', { fontSize: '16px' })
+      .setOrigin(0.5)
+      .setDepth(14);
+    infoBg.on('pointerdown', () => {
+      FeedbackManager.play('tap');
+      this.game.events.emit('hud:action', 'showMissionInfo');
+    });
+
     const mmHit = this.add
       .rectangle(mmX + mmW / 2, mmY + mmH / 2, mmW, mmH, 0x071724, 0.85)
       .setStrokeStyle(2, 0xe6b84c)
@@ -313,6 +340,10 @@ export class HudScene extends Phaser.Scene {
     return this.minimapBounds;
   }
 
+  public getMissionInfoButtonBounds(): { x: number; y: number; w: number; h: number } {
+    return this.missionInfoBtnBounds;
+  }
+
   private createTopButton(
     x: number,
     y: number,
@@ -352,7 +383,7 @@ export class HudScene extends Phaser.Scene {
       .setStrokeStyle(2, 0xfff8e7, 0.85)
       .setInteractive({ useHandCursor: true })
       .setDepth(11);
-    this.add
+    const txt = this.add
       .text(x, y, label, {
         fontSize: '11px',
         fontStyle: 'bold',
@@ -362,6 +393,9 @@ export class HudScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(12);
+    if (id === 'bakePastizzi') {
+      this.bakeButtonText = txt;
+    }
 
     this.bottomButtonBounds.push({
       id,
@@ -415,6 +449,11 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.pauseLabel.setText(state.paused ? '▶' : '⏸');
+
+    const cd = state.bakeCooldownSec ?? 0;
+    if (this.bakeButtonText) {
+      this.bakeButtonText.setText(cd > 0 ? `🥐 Bake\n(${cd}s)` : '🥐 Bake');
+    }
 
     if (state.statusBanner) {
       this.bannerText.setText(state.statusBanner).setVisible(true);

@@ -666,6 +666,99 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       return Boolean(battle && battle.scene.isActive() && battle.missionId === 8);
     });
 
+    // Tap the in-game 🎯 Mission Info icon to double-check mission goals
+    const infoBounds = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('HudScene').getMissionInfoButtonBounds() as {
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+      };
+    });
+    await page.touchscreen.tap(infoBounds.x + infoBounds.w / 2, infoBounds.y + infoBounds.h / 2);
+    const infoModal = page.getByTestId('mission-info-modal');
+    await expect(infoModal).toBeVisible();
+    await expect(infoModal).toContainText('1566 AD: Founding Valletta');
+    await expect(infoModal).toContainText('Mission Goals');
+    await page.locator('#btn-close-mission-info').click();
+    await expect(infoModal).toHaveCount(0);
+
+    // Verify Builder radial menu in Mission 8 shows Bastion (not Temple) and places a Bastion
+    const m8Builder = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const cam = battle.cameras.main;
+      const b = battle.units.find((u: any) => u.kind === 'builder');
+      return {
+        x: (b.sprite.x - cam.scrollX) * cam.zoom,
+        y: (b.sprite.y - cam.scrollY) * cam.zoom,
+      };
+    });
+    await page.touchscreen.tap(m8Builder.x, m8Builder.y);
+    const m8RadialLabels = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('BattleScene').touchController.radialContainer?.getData('labels') ?? [];
+    });
+    expect(m8RadialLabels).toContain('Bastion\n20🪨');
+    expect(m8RadialLabels).not.toContain('Temple\n10🪨/step');
+
+    // Place a Bastion via HudScene Rubble Wall button -> green square
+    const wallBtn = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('HudScene').getBottomButtonBounds().find((b: any) => b.id === 'buildRubbleWall');
+    });
+    await page.touchscreen.tap(wallBtn.x + wallBtn.width / 2, wallBtn.y + wallBtn.height / 2);
+    const wallTile = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const cam = battle.cameras.main;
+      const tile = battle.getPlacementSampleTile();
+      return {
+        x: (tile.tx * 48 + 24 - cam.scrollX) * cam.zoom,
+        y: (tile.ty * 48 + 24 - cam.scrollY) * cam.zoom,
+      };
+    });
+    await page.touchscreen.tap(wallTile.x, wallTile.y);
+    const wallCountAfter = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('BattleScene').buildings.filter((b: any) => b.kind === 'rubble_wall').length;
+    });
+    expect(wallCountAfter).toBe(1);
+
+    // Build a Pastizzerija and verify Pastizzi bake cooldown prevents infinite spam-clicking
+    const bakeryBtn = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('HudScene').getBottomButtonBounds().find((b: any) => b.id === 'buildPastizzerija');
+    });
+    await page.touchscreen.tap(bakeryBtn.x + bakeryBtn.width / 2, bakeryBtn.y + bakeryBtn.height / 2);
+    const bakeryTile = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const cam = battle.cameras.main;
+      const tile = battle.getPlacementSampleTile();
+      return {
+        x: (tile.tx * 48 + 24 - cam.scrollX) * cam.zoom,
+        y: (tile.ty * 48 + 24 - cam.scrollY) * cam.zoom,
+      };
+    });
+    await page.touchscreen.tap(bakeryTile.x, bakeryTile.y);
+
+    // Tap Pastizzerija twice in rapid succession -> only 1st manual bake succeeds, 2nd is blocked by cooldown
+    const bakeCheck = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const before = battle.economy.getResources().provisions;
+      battle.triggerPastizziBake();
+      const afterFirst = battle.economy.getResources().provisions;
+      battle.triggerPastizziBake();
+      const afterSecond = battle.economy.getResources().provisions;
+      return { before, afterFirst, afterSecond, cooldown: battle.bakeCooldownMs };
+    });
+    expect(bakeCheck.afterFirst).toBe(bakeCheck.before + 25);
+    expect(bakeCheck.afterSecond).toBe(bakeCheck.afterFirst);
+    expect(bakeCheck.cooldown).toBeGreaterThan(0);
+
     expect(consoleErrors).toEqual([]);
   });
 });

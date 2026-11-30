@@ -4,6 +4,7 @@ import {
   FRAME_KEYS,
   MIN_TOUCH_HITBOX,
   PASTIZZI_AURA_RADIUS,
+  PASTIZZI_BAKE_COOLDOWN_MS,
   PASTIZZI_TARGET_BATCHES,
   TILE_SIZE,
   UNIT_COSTS,
@@ -153,6 +154,7 @@ export class BattleScene extends Phaser.Scene {
   private placementSampleTile: { tx: number; ty: number } | null = null;
   private raiderSpawnTimerMs = 0;
   private autoBakeTimerMs = 0;
+  private bakeCooldownMs = 0;
   private paused = false;
   private lastTappedUnitId = '';
   private lastTappedAt = 0;
@@ -181,6 +183,7 @@ export class BattleScene extends Phaser.Scene {
     this.adaptiveAidGranted = false;
     this.economyBuildingLost = false;
     this.torriAttackTimerMs = 0;
+    this.bakeCooldownMs = 0;
     this.choiceShown = false;
     this.survivorsRescued = 0;
     this.stats = resumeSnapshot?.stats
@@ -248,58 +251,6 @@ export class BattleScene extends Phaser.Scene {
     } else if (this.missionId === 8) {
       this.spawnInitialMission8Entities();
       this.onboardingStep = 'done';
-    } else if (this.missionId === 7) {
-      this.spawnInitialMission7Entities();
-      this.onboardingStep = 'done';
-    } else if (this.missionId === 8) {
-      this.spawnInitialMission8Entities();
-      this.onboardingStep = 'done';
-    } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
     } else {
       this.spawnInitialMission1Entities();
       this.onboardingStep = 'select_builder';
@@ -673,52 +624,6 @@ export class BattleScene extends Phaser.Scene {
           repeat: -1,
         });
       }
-    } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
     } else {
       this.onboardingPointer.destroy();
       this.onboardingPointer = null;
@@ -742,52 +647,6 @@ export class BattleScene extends Phaser.Scene {
     if (isDoubleTap) {
       this.selectAllOfKind(unit.kind);
       this.showBanner(`All ${unit.kind === 'luzzu' ? 'Luzzu boats' : `${unit.kind}s`} selected!`);
-    } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
     } else {
       this.selectOnlyUnit(unit.id);
     }
@@ -822,58 +681,17 @@ export class BattleScene extends Phaser.Scene {
         },
         {
           id: 'temple',
-          label: this.missionId === 2 ? 'Wall\n20🪨' : 'Temple\n10🪨/step',
+          label:
+            this.missionId === 8
+              ? 'Bastion\n20🪨'
+              : this.missionId === 2 || this.missionId === 7
+                ? 'Wall\n20🪨'
+                : 'Temple\n10🪨/step',
           color: 0x15803d,
           onSelect: () => {
-            if (this.missionId === 2) {
+            if (this.missionId === 2 || this.missionId === 7 || this.missionId === 8) {
               this.tryBuildStructure('rubble_wall');
-            } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
-    } else {
+            } else {
               const temple = this.buildings.find((b) => b.kind === 'megalith_temple');
               if (temple) this.orderSelectedToBuilding(temple);
             }
@@ -991,53 +809,7 @@ export class BattleScene extends Phaser.Scene {
         const kind = this.pendingPlacement;
         this.clearPlacementGuide();
         this.placeBuildingAt(kind, tx, ty);
-      } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
-    } else {
+      } else {
         FeedbackManager.play('locked');
         this.showBanner('Tap a glowing green square to build!');
       }
@@ -1086,6 +858,9 @@ export class BattleScene extends Phaser.Scene {
         break;
       case 'bakePastizzi':
         this.triggerPastizziBake();
+        break;
+      case 'showMissionInfo':
+        this.openMissionInfoModal();
         break;
       case 'returnToMap':
         SaveManager.flushActiveMission();
@@ -1144,53 +919,7 @@ export class BattleScene extends Phaser.Scene {
           overlay.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
           overlay.lineStyle(2, 0x4ade80, 0.75);
           overlay.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-        } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
-    } else {
+        } else {
           overlay.fillStyle(0xef4444, 0.14);
           overlay.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
         }
@@ -1394,53 +1123,7 @@ export class BattleScene extends Phaser.Scene {
       } else if (this.rallyTarget.buildingId) {
         const bld = this.buildings.find((b) => b.id === this.rallyTarget?.buildingId);
         if (bld) this.orderSelectedToBuilding(bld);
-      } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
-    } else {
+      } else {
         unit.path = this.pathfinder.findPath(
           spawnTile,
           { tx: this.rallyTarget.tx, ty: this.rallyTarget.ty },
@@ -1463,6 +1146,13 @@ export class BattleScene extends Phaser.Scene {
       this.showBanner('Build a Pastizzerija first!');
       return;
     }
+    if (this.bakeCooldownMs > 0) {
+      const secs = Math.ceil(this.bakeCooldownMs / 1000);
+      FeedbackManager.play('locked');
+      this.showBanner(`Oven warming! Ready in ${secs}s`);
+      return;
+    }
+    this.bakeCooldownMs = PASTIZZI_BAKE_COOLDOWN_MS;
     this.economy.bakePastizziBatch();
     const bonus = this.doctrine === 'fast_pastizzi' ? 10 : 0;
     if (bonus > 0) this.economy.add('provisions', bonus);
@@ -1498,53 +1188,7 @@ export class BattleScene extends Phaser.Scene {
       if (u.kind === kind) {
         this.selectedUnitIds.add(u.id);
         u.selectionRing.setVisible(true);
-      } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
-    } else {
+      } else {
         u.selectionRing.setVisible(false);
       }
     }
@@ -1755,6 +1399,9 @@ export class BattleScene extends Phaser.Scene {
     const simDelta = this.isSlowMoActive() ? delta * 0.25 : delta;
     this.elapsedSeconds += simDelta / 1000;
     this.economy.update(simDelta);
+    if (this.bakeCooldownMs > 0) {
+      this.bakeCooldownMs = Math.max(0, this.bakeCooldownMs - simDelta);
+    }
 
     // Passive Pastizzerija baking every 18 seconds
     const hasBakery = this.buildings.some((b) => b.kind === 'pastizzerija' && b.progress >= 100);
@@ -2027,53 +1674,7 @@ export class BattleScene extends Phaser.Scene {
           unit.selectionRing.setPosition(targetPos.x, targetPos.y);
           unit.path.shift();
           this.updateFogOfWar();
-        } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
-    } else {
+        } else {
           unit.sprite.x += (dx / dist) * step;
           unit.sprite.y += (dy / dist) * step;
           unit.selectionRing.setPosition(unit.sprite.x, unit.sprite.y);
@@ -2178,53 +1779,7 @@ export class BattleScene extends Phaser.Scene {
               if (b.kind === 'megalith_temple' && b.progress >= 100) {
                 this.triggerVictory();
               }
-            } else if (this.missionId === 7) {
-      ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
-        optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
-          onChoose: () => {
-            this.economy.add('provisions', 30);
-            SaveManager.unlockCodexCard('maltese_language');
-            this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
-          },
-        },
-        optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 35);
-            this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
-          },
-        },
-      });
-    } else if (this.missionId === 8) {
-      ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
-        optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
-          onChoose: () => {
-            this.economy.add('provisions', 25);
-            this.economy.add('limestone', 20);
-            SaveManager.unlockCodexCard('orders_hospitals');
-            this.paused = false;
-            this.showBanner('Sacra Infermeria blessed! +25🥐 +20🪨');
-          },
-        },
-        optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
-          onChoose: () => {
-            this.economy.add('limestone', 40);
-            SaveManager.unlockCodexCard('maltese_crafts_guilds');
-            this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
-          },
-        },
-      });
-    } else {
+            } else {
               this.showBanner('Need 10 Limestone to raise temple blocks!');
             }
           }
@@ -2436,6 +1991,51 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  private openMissionInfoModal(): void {
+    const mission =
+      CAMPAIGN_MISSIONS.find((m) => m.id === this.missionId) ?? CAMPAIGN_MISSIONS[0];
+    const wasPaused = this.paused;
+    this.paused = true;
+
+    const wallsCount = this.buildings.filter((b) => b.kind === 'rubble_wall').length;
+    const torriCount = this.buildings.filter((b) => b.kind === 'torri').length;
+    const hasBakery = this.buildings.some((b) => b.kind === 'pastizzerija');
+    const temple = this.buildings.find((b) => b.kind === 'megalith_temple');
+
+    let task1 = false;
+    let task2 = false;
+    let task3 = false;
+
+    if (this.missionId === 2) {
+      task1 = this.templeMilestoneShown;
+      task2 = wallsCount >= 6;
+      task3 = task1 && task2 && !this.economyBuildingLost;
+    } else if (this.missionId === 6) {
+      task1 = this.survivorsRescued >= MISSION6_TOTAL_SURVIVORS;
+      task2 = hasBakery;
+      task3 = task1 && task2 && this.elapsedSeconds <= 360;
+    } else if (this.missionId === 7) {
+      task1 = this.economy.getResources().provisions >= 120;
+      task2 = wallsCount >= MISSION7_WALLS_GOAL;
+      task3 = task1 && task2 && hasBakery;
+    } else if (this.missionId === 8) {
+      task1 =
+        wallsCount >= MISSION8_WALLS_GOAL &&
+        torriCount >= MISSION8_TORRI_GOAL &&
+        hasBakery;
+      task2 = this.stats.limestoneGathered >= 100;
+      task3 = task1 && task2 && this.elapsedSeconds <= 480;
+    } else {
+      task1 = (temple?.progress ?? 0) >= 100;
+      task2 = this.economy.getPastizziBaked() >= PASTIZZI_TARGET_BATCHES;
+      task3 = task1 && task2 && this.elapsedSeconds <= 600 && !this.luzzuDamaged;
+    }
+
+    ModalOverlay.showMissionInfoModal(mission, [task1, task2, task3], () => {
+      this.paused = wasPaused;
+    });
+  }
+
   private triggerVictory(): void {
     if (this.allTasksCompleted) return;
     this.templeMilestoneShown = true;
@@ -2616,6 +2216,7 @@ export class BattleScene extends Phaser.Scene {
       resources: this.economy.getResources(),
       templeProgress: temple?.progress ?? 0,
       pastizziBaked: this.economy.getPastizziBaked(),
+      bakeCooldownSec: Math.ceil(this.bakeCooldownMs / 1000),
       wallsBuilt,
       torriBuilt,
       truceRemainingSeconds: Math.max(0, truceTarget - this.elapsedSeconds),

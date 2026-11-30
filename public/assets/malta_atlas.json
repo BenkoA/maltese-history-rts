@@ -1,8 +1,48 @@
 {
   "frames": {
-    "knight_hospitaller_01": {
+    "carthaginian_defender_01": {
       "frame": {
         "x": 2,
+        "y": 2,
+        "w": 153,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 153,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 153,
+        "h": 256
+      }
+    },
+    "french_grenadier_1798_01": {
+      "frame": {
+        "x": 157,
+        "y": 2,
+        "w": 180,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 180,
+        "h": 256
+      }
+    },
+    "knight_hospitaller_01": {
+      "frame": {
+        "x": 339,
         "y": 2,
         "w": 184,
         "h": 256
@@ -22,7 +62,7 @@
     },
     "maltese_builder_01": {
       "frame": {
-        "x": 188,
+        "x": 525,
         "y": 2,
         "w": 154,
         "h": 256
@@ -37,12 +77,72 @@
       },
       "sourceSize": {
         "w": 154,
+        "h": 256
+      }
+    },
+    "maltese_insurgent_1798_01": {
+      "frame": {
+        "x": 681,
+        "y": 2,
+        "w": 147,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 147,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 147,
+        "h": 256
+      }
+    },
+    "maltese_militia_1565_01": {
+      "frame": {
+        "x": 830,
+        "y": 2,
+        "w": 171,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 171,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 171,
+        "h": 256
+      }
+    },
+    "ottoman_janissary_01": {
+      "frame": {
+        "x": 1003,
+        "y": 2,
+        "w": 209,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 209,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 209,
         "h": 256
       }
     },
     "pastizzerija_01": {
       "frame": {
-        "x": 344,
+        "x": 1214,
         "y": 2,
         "w": 223,
         "h": 256
@@ -57,12 +157,32 @@
       },
       "sourceSize": {
         "w": 223,
+        "h": 256
+      }
+    },
+    "roman_legionary_01": {
+      "frame": {
+        "x": 1439,
+        "y": 2,
+        "w": 128,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 128,
         "h": 256
       }
     },
     "torri_watchtower_01": {
       "frame": {
-        "x": 569,
+        "x": 1569,
         "y": 2,
         "w": 220,
         "h": 256
@@ -80,9 +200,29 @@
         "h": 256
       }
     },
-    "limestone_quarry_01": {
+    "roman_quinquereme_01": {
       "frame": {
         "x": 2,
+        "y": 260,
+        "w": 256,
+        "h": 244
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 244
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 244
+      }
+    },
+    "limestone_quarry_01": {
+      "frame": {
+        "x": 260,
         "y": 260,
         "w": 256,
         "h": 239
@@ -102,7 +242,7 @@
     },
     "mdina_gate_01": {
       "frame": {
-        "x": 260,
+        "x": 518,
         "y": 260,
         "w": 256,
         "h": 239
@@ -118,11 +258,31 @@
       "sourceSize": {
         "w": 256,
         "h": 239
+      }
+    },
+    "ottoman_galley_01": {
+      "frame": {
+        "x": 776,
+        "y": 260,
+        "w": 256,
+        "h": 230
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 230
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 230
       }
     },
     "hajt_sejjieh_01": {
       "frame": {
-        "x": 518,
+        "x": 1034,
         "y": 260,
         "w": 256,
         "h": 228
@@ -140,10 +300,30 @@
         "h": 228
       }
     },
+    "valletta_bastion_01": {
+      "frame": {
+        "x": 1292,
+        "y": 260,
+        "w": 256,
+        "h": 221
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 221
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 221
+      }
+    },
     "olive_grove_01": {
       "frame": {
-        "x": 2,
-        "y": 501,
+        "x": 1550,
+        "y": 260,
         "w": 256,
         "h": 218
       },
@@ -158,12 +338,52 @@
       "sourceSize": {
         "w": 256,
         "h": 218
+      }
+    },
+    "bren_gunner_1942_01": {
+      "frame": {
+        "x": 2,
+        "y": 506,
+        "w": 256,
+        "h": 207
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 207
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 207
+      }
+    },
+    "fort_st_elmo_01": {
+      "frame": {
+        "x": 260,
+        "y": 506,
+        "w": 256,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 196
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 196
       }
     },
     "luzzu_boat_01": {
       "frame": {
-        "x": 260,
-        "y": 501,
+        "x": 518,
+        "y": 506,
         "w": 256,
         "h": 183
       },
@@ -180,10 +400,30 @@
         "h": 183
       }
     },
+    "ss_ohio_tanker_01": {
+      "frame": {
+        "x": 776,
+        "y": 506,
+        "w": 256,
+        "h": 170
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 170
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 170
+      }
+    },
     "megalith_temple_01": {
       "frame": {
-        "x": 518,
-        "y": 501,
+        "x": 1034,
+        "y": 506,
         "w": 256,
         "h": 165
       },
@@ -207,8 +447,8 @@
     "image": "malta_atlas.png",
     "format": "RGBA8888",
     "size": {
-      "w": 791,
-      "h": 721
+      "w": 1808,
+      "h": 715
     },
     "scale": "1"
   }
