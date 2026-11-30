@@ -4,7 +4,7 @@ export type ResourceType = 'limestone' | 'provisions' | 'timber';
 
 export type DifficultyMode = 'explorer' | 'commander';
 
-export type TileKind = 'grass' | 'sand' | 'cliff' | 'water' | 'temple_pad';
+export type TileKind = 'grass' | 'sand' | 'cliff' | 'water' | 'temple_pad' | 'plateau';
 
 export type UnitKind = 'builder' | 'luzzu' | 'militia' | 'raider';
 
@@ -13,9 +13,10 @@ export type BuildingKind =
   | 'pastizzerija'
   | 'rubble_wall'
   | 'torri'
-  | 'megalith_temple';
+  | 'megalith_temple'
+  | 'melite_citadel';
 
-export type ResourceNodeKind = 'quarry' | 'olive_tree' | 'fish_shoal';
+export type ResourceNodeKind = 'quarry' | 'olive_tree' | 'fish_shoal' | 'survivor_raft';
 
 export interface ResourceCost {
   limestone: number;
@@ -34,7 +35,9 @@ export interface CodexCard {
   title: string;
   malteseTerm: string;
   era: string;
+  siteTag: string;
   summary: string;
+  didYouKnow: string;
 }
 
 export interface MissionMetadata {

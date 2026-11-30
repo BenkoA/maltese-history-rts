@@ -122,7 +122,9 @@ export const ModalOverlay = {
       return `
         <div class="malta-codex-card" style="opacity:${unlocked ? 1 : 0.55}">
           <h3>${unlocked ? '📜' : '🔒'} ${card.title} <small>(${card.malteseTerm})</small></h3>
-          <p>${unlocked ? card.summary : `Play campaigns and build Maltese landmarks to unlock (${card.era}).`}</p>
+          <p style="font-size:0.78rem;color:#e6b84c;margin-bottom:4px;">📍 ${card.siteTag} · ${card.era}</p>
+          <p>${unlocked ? card.summary : `Play chapters and build Maltese landmarks to unlock.`}</p>
+          ${unlocked ? `<p style="color:#a7f3d0;font-size:0.84rem;">💡 <strong>Did you know?</strong> ${card.didYouKnow}</p>` : ''}
         </div>
       `;
     }).join('');
@@ -218,6 +220,104 @@ export const ModalOverlay = {
     });
   },
 
+  showLivingMuseumModal(): void {
+    const totalStars = SaveManager.getTotalStars();
+    const unlockedCodex = SaveManager.getUnlockedCodexIds().length;
+    const eras = [
+      {
+        era: 'Era 1 — Prehistoric Builders (3600–2500 BC)',
+        site: 'Ħaġar Qim, Ġgantija & Tarxien Temples',
+        unlocked: SaveManager.getMissionStars(1) > 0,
+      },
+      {
+        era: 'Era 2 — Phoenicians, Romans & Rescue (750 BC – 870 AD)',
+        site: 'Phoenician Trade · Mdina Plateau · St. Paul’s Bay · Arab Irrigation',
+        unlocked:
+          SaveManager.getMissionStars(2) > 0 ||
+          SaveManager.getMissionStars(6) > 0 ||
+          SaveManager.getMissionStars(7) > 0,
+      },
+      {
+        era: 'Era 3 — Knights & The Capital (1530–1798 AD)',
+        site: 'Birgu, Fort St. Elmo, Valletta Grid & Sacra Infermeria',
+        unlocked: SaveManager.getMissionStars(3) > 0 || SaveManager.getMissionStars(8) > 0,
+      },
+      {
+        era: 'Era 4 — Blockade & WWII Resilience (1798–1942)',
+        site: 'Torri Coast · Suez Harbour · Operation Pedestal (George Cross)',
+        unlocked: SaveManager.getMissionStars(4) > 0 || SaveManager.getMissionStars(5) > 0,
+      },
+      {
+        era: 'Era 5 — Freedom & Modern Malta (1919–2008)',
+        site: 'Sette Giugno (1919) · Self-Gov (1921) · Independence (1964) · Republic (1974) · EU (2004) · Euro (2008)',
+        unlocked: totalStars >= 3,
+      },
+    ];
+
+    const erasHtml = eras
+      .map(
+        (e) => `
+      <div class="malta-codex-card" style="opacity:${e.unlocked ? 1 : 0.65}">
+        <h3>${e.unlocked ? '🏛️' : '🗺️'} ${e.era}</h3>
+        <p>${e.site}</p>
+      </div>
+    `,
+      )
+      .join('');
+
+    const root = getModalRoot();
+    root.innerHTML = `
+      <div class="malta-backdrop" data-testid="living-museum-modal">
+        <div class="malta-modal">
+          <h2>Malta Through Time — Living Museum</h2>
+          <p>Stars Earned: <strong>${totalStars}</strong> · Codex Relics: <strong>${unlockedCodex}/${HERITAGE_CODEX.length}</strong></p>
+          ${erasHtml}
+          <div class="malta-btn-row">
+            <button class="malta-btn malta-btn-primary" id="btn-close-museum">Back to Archipelago</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-close-museum')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      this.close();
+    });
+  },
+
+  showChoiceModal(params: {
+    title: string;
+    prompt: string;
+    optionA: { label: string; onChoose: () => void };
+    optionB: { label: string; onChoose: () => void };
+  }): void {
+    const root = getModalRoot();
+    root.innerHTML = `
+      <div class="malta-backdrop" data-testid="choice-moment-modal">
+        <div class="malta-modal">
+          <h2>⚖️ ${params.title}</h2>
+          <p>${params.prompt}</p>
+          <div class="malta-btn-row" style="flex-direction:column;">
+            <button class="malta-btn malta-btn-primary" id="btn-choice-a">${params.optionA.label}</button>
+            <button class="malta-btn malta-btn-secondary" id="btn-choice-b">${params.optionB.label}</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-choice-a')?.addEventListener('click', () => {
+      FeedbackManager.play('bell');
+      this.close();
+      params.optionA.onChoose();
+    });
+
+    document.getElementById('btn-choice-b')?.addEventListener('click', () => {
+      FeedbackManager.play('bell');
+      this.close();
+      params.optionB.onChoose();
+    });
+  },
+
   showMissionBriefingModal(
     mission: MissionMetadata,
     isPlayable: boolean,
@@ -289,18 +389,19 @@ export const ModalOverlay = {
       </div>
     `;
 
-    const doctrineBtns = root.querySelectorAll<HTMLButtonElement>('[data-doctrine]');
-    doctrineBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        FeedbackManager.play('tap');
-        selectedDoctrine = btn.dataset.doctrine as DoctrineId;
-        doctrineBtns.forEach((b) => {
-          b.className =
-            b.dataset.doctrine === selectedDoctrine
-              ? 'malta-btn malta-btn-primary'
-              : 'malta-btn malta-btn-secondary';
-        });
+    const picker = document.getElementById('doctrine-picker');
+    picker?.addEventListener('click', (event) => {
+      const target = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-doctrine]');
+      if (!target) return;
+      selectedDoctrine = target.dataset.doctrine as DoctrineId;
+      const allBtns = picker.querySelectorAll<HTMLButtonElement>('[data-doctrine]');
+      allBtns.forEach((b) => {
+        b.className =
+          b.dataset.doctrine === selectedDoctrine
+            ? 'malta-btn malta-btn-primary'
+            : 'malta-btn malta-btn-secondary';
       });
+      FeedbackManager.play('tap');
     });
 
     document.getElementById('btn-start-mission')?.addEventListener('click', () => {
@@ -347,7 +448,9 @@ export const ModalOverlay = {
               (c) => `
           <div class="malta-codex-card">
             <h3>📜 New Relic: ${c.title} (${c.malteseTerm})</h3>
+            <p style="font-size:0.78rem;color:#e6b84c;margin-bottom:4px;">📍 ${c.siteTag}</p>
             <p>${c.summary}</p>
+            <p style="color:#a7f3d0;font-size:0.84rem;margin-top:4px;">💡 <strong>Did you know?</strong> ${c.didYouKnow}</p>
           </div>`,
             )
             .join('')

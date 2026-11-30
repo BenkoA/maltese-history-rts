@@ -31,9 +31,9 @@
 
 ---
 
-## 3. Five-Mission Historical Campaign
+## 3. Five-Era Historical Campaign
 
-### Mission 1: 3600 BC — The Megalith Builders *(Free)*
+### Era 1 — Prehistoric Builders (3600 BC): The Megalith Builders *(Free)*
 - **Location:** Qrendi (Ħaġar Qim) & Xagħra (Ġgantija)
 - **Historical Hook:** Older than the pyramids of Egypt, Malta's Neolithic builders quarried massive Globigerina limestone slabs and raised monumental temples aligned with the sun.
 - **Objectives:**
@@ -47,7 +47,7 @@
   - ★ Complete the mission in under 10 minutes (with all *Luzzu* boats undamaged).
 - **Codex Unlocks:** *Globigerina Limestone (Ġebla tal-Franka)*, *Pastizzi*, *Luzzu & Eye of Horus (Għajn)*.
 
-### Mission 2: 218 BC — The Siege of Melite *(Free)*
+### Era 2 — Phoenicians, Romans & Rescue (218 BC – 60 AD): The Siege of Melite *(Free)*
 - **Location:** Mdina / Rabat High Plateau
 - **Historical Hook:** During the Second Punic War, Roman forces under Tiberius Sempronius Longus landed on Malta to seize the fortified hilltop city of Melite.
 - **Objectives:**
@@ -60,8 +60,26 @@
   - ★ Repel all landings without losing a quarry or *Pastizzerija*.
 - **Codex Unlocks:** *Ħajt tas-Sejjieħ (Dry-Stone Wall)*, *Mdina: The Silent City*.
 
-### Mission 3: 1565 AD — The Great Siege of Malta *(Paid — Parent Gated)*
-- **Location:** Grand Harbour Peninsulas (Birgu, Senglea, Fort St. Elmo)
+#### Era 2 Bonus Chapter — 60 AD: St. Paul’s Shipwreck *(Free, Non-Combat Rescue)*
+- **Location:** St. Paul’s Bay
+- **Historical Hook:** When a fierce storm drove a Roman ship onto Malta’s northern coast, local islanders welcomed the shipwrecked travelers with warm fires and kindness.
+- **Objectives:**
+  1. Sail your *Luzzu* through St. Paul’s Bay to rescue all 3 stranded survivor rafts.
+  2. Build a *Pastizzerija* hospitality shelter on the shore.
+- **Codex Unlocks:** *St. Paul’s Shipwreck (60 AD)*, *Luzzu & Eye of Horus*.
+
+#### Era 2/3 Bridge Chapter — 870 AD: Arab-Era Farming & Irrigation *(Free)*
+- **Location:** Gozo Terraced Valleys
+- **Objectives:** Build 4 *Ħajt tas-Sejjieħ* terraced walls and harvest `120` Provisions using irrigation & gardens.
+- **Codex Unlocks:** *Origins of Maltese Language*, *Ħajt tas-Sejjieħ*.
+
+### Era 3 — Knights & The Capital (1565–1566 AD): The Great Siege of Malta *(Paid — Parent Gated)*
+- **Location:** Grand Harbour Peninsulas (Birgu, Senglea, Fort St. Elmo — before Valletta was founded in 1566)
+
+#### Era 3 Bonus Chapter — 1566 AD: Founding Valletta *(Free)*
+- **Location:** Mount Sciberras Peninsula
+- **Objectives:** Plan Malta’s new fortified capital by building 4 bastion walls, 2 *Torri* watchtowers, and 1 *Pastizzerija*.
+- **Codex Unlocks:** *Grand Harbour & Valletta*, *The Order’s Hospitals (Sacra Infermeria)*, *Maltese Crafts & Guilds*.
 - **Historical Hook:** The Knights of St. John and Maltese militia defended the harbour forts for months against a massive Ottoman armada until the *Gran Soccorso* arrived.
 - **Objectives:**
   1. Maintain supply lines across the harbour with *Luzzu* boats.
@@ -73,31 +91,12 @@
   - ★ Operate 3 *Luzzu* supply boats simultaneously.
 - **Codex Unlocks:** *Knights of St. John*, *Grand Harbour Bastions*.
 
-### Mission 4: 1798–1800 — The Maltese Insurrection *(Paid — Parent Gated)*
-- **Location:** Countryside & Valletta Perimeter
-- **Historical Hook:** Maltese villagers formed local *Battaglioni* and used coastal *Torri* watchtower beacons to coordinate a blockade of French forces inside Valletta.
-- **Objectives:**
-  1. Establish countryside *Pastizzerija* and quarry supply camps.
-  2. Construct and light 3 *Torri* signal towers around the blockade perimeter.
-  3. Cut off Valletta's landward supply routes.
-- **3-Star Mastery Challenges:**
-  - ★ Complete the Valletta blockade.
-  - ★ Light all 3 *Torri* beacons within 8 minutes.
-  - ★ Train 6 *Battaglioni* militia without losing a camp.
-- **Codex Unlocks:** *Torri Watchtowers*, *Maltese Battaglioni*.
+### Era 4 — Blockade & Resilience (1798–1942): Maltese Insurrection & Operation Pedestal *(Paid — Parent Gated)*
+- **1798–1800: The Maltese Insurrection:** Coordinate local *Battaglioni* and coastal *Torri* signal towers to blockade Valletta.
+- **August 1942: Operation Pedestal:** Escort the damaged tanker *SS Ohio* into Grand Harbour (*Il-Konvoj ta' Santa Marija*).
 
-### Mission 5: August 1942 — Operation Pedestal *(Paid — Parent Gated)*
-- **Location:** Grand Harbour Approaches & Valletta
-- **Historical Hook:** Known as *Il-Konvoj ta' Santa Marija*, the battered tanker *SS Ohio* was towed into Grand Harbour, saving Malta from starvation during WWII.
-- **Objectives:**
-  1. Escort and repair the damaged *SS Ohio* along the harbour channel.
-  2. Use *Luzzu* rescue craft and coastal *Torri* AA/spotter beacons to clear the path.
-  3. Dock *SS Ohio* safely inside Grand Harbour.
-- **3-Star Mastery Challenges:**
-  - ★ Dock *SS Ohio* in Grand Harbour.
-  - ★ Keep *SS Ohio* hull integrity above 60%.
-  - ★ Rescue all stranded convoy crews with *Luzzu* boats.
-- **Codex Unlocks:** *Operation Pedestal (Santa Marija Convoy)*, *George Cross Malta*.
+### Era 5 — Modern Malta (1964–2008): "Malta Through Time" Living Museum *(Campaign Epilogue)*
+- Unlocked on the Archipelago Map as an interactive Living Museum showcasing Malta’s modern milestones: **1964 Independence**, **1974 Republic**, **2004 EU Membership**, and **2008 Euro**—celebrating identity, democracy, and heritage without forcing combat onto modern history.
 
 ---
 

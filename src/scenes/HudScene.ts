@@ -25,9 +25,15 @@ export interface OffscreenTarget {
 }
 
 export interface HudStatePayload {
+  missionId?: number;
   resources: ResourceBag;
   templeProgress: number;
   pastizziBaked: number;
+  wallsBuilt?: number;
+  torriBuilt?: number;
+  truceRemainingSeconds?: number;
+  survivorsRescued?: number;
+  hasShelter?: boolean;
   auraActive: boolean;
   difficulty: DifficultyMode;
   elapsedSeconds: number;
@@ -378,9 +384,35 @@ export class HudScene extends Phaser.Scene {
     this.resourceText.setText(`🪨 ${limestone}   🥐 ${provisions}   🪵 ${timber}`);
     const auraTag = state.auraActive ? ' ⚡+40%' : '';
     const paceTag = state.paused ? ' ⏸ PAUSED' : state.slowMo ? ' 🐢 0.25x' : '';
-    this.objectiveText.setText(
-      `🏛️ Temple: ${Math.round(state.templeProgress)}%   🥐 Pastizzi: ${state.pastizziBaked}/${PASTIZZI_TARGET_BATCHES}${auraTag}${paceTag}`,
-    );
+    if (state.missionId === 2) {
+      const left = Math.max(0, Math.ceil(state.truceRemainingSeconds ?? 0));
+      const walls = state.wallsBuilt ?? 0;
+      this.objectiveText.setText(
+        `🏰 Hold Melite: ${left}s   🧱 Walls: ${walls}/6${auraTag}${paceTag}`,
+      );
+    } else if (state.missionId === 6) {
+      const rescued = state.survivorsRescued ?? 0;
+      const shelter = state.hasShelter ? '✅' : '⏳';
+      this.objectiveText.setText(
+        `⛵ Rescued: ${rescued}/3   🥐 Shelter: ${shelter}${auraTag}${paceTag}`,
+      );
+    } else if (state.missionId === 7) {
+      const walls = state.wallsBuilt ?? 0;
+      this.objectiveText.setText(
+        `🌾 Food: ${provisions}/120   🧱 Terraces: ${walls}/4${auraTag}${paceTag}`,
+      );
+    } else if (state.missionId === 8) {
+      const walls = state.wallsBuilt ?? 0;
+      const torri = state.torriBuilt ?? 0;
+      const shelter = state.hasShelter ? '✅' : '⏳';
+      this.objectiveText.setText(
+        `🏰 Bastions: ${walls}/4   🗼 Torri: ${torri}/2   🥐 ${shelter}${auraTag}${paceTag}`,
+      );
+    } else {
+      this.objectiveText.setText(
+        `🏛️ Temple: ${Math.round(state.templeProgress)}%   🥐 Pastizzi: ${state.pastizziBaked}/${PASTIZZI_TARGET_BATCHES}${auraTag}${paceTag}`,
+      );
+    }
 
     this.pauseLabel.setText(state.paused ? '▶' : '⏸');
 

@@ -74,19 +74,19 @@ export const MALTESE_BADGES: BadgeDefinition[] = [
 export const DAILY_QUEST_POOL: DailyQuestDefinition[] = [
   {
     id: 'daily_pastizzi',
-    title: 'Bake 4 batches of Pastizzi today',
+    title: 'Pastizzi Baker: Bake 4 batches of Pastizzi today',
     metric: 'pastizzi_baked',
     target: 4,
   },
   {
     id: 'daily_walls',
-    title: 'Build 2 Ħajt tas-Sejjieħ rubble walls today',
+    title: 'Limestone Mason: Build 2 Ħajt tas-Sejjieħ walls today',
     metric: 'walls_built',
     target: 2,
   },
   {
     id: 'daily_limestone',
-    title: 'Quarry 64 Globigerina Limestone today',
+    title: 'Quarry Challenge: Gather 64 Globigerina Limestone today',
     metric: 'limestone_gathered',
     target: 64,
   },

@@ -364,7 +364,8 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     // 2. Open Mission 1 Briefing, pick "Pastizzi Express" doctrine, and start
     await page.touchscreen.tap(844 * 0.62, 390 * 0.72);
     await expect(page.getByTestId('mission-briefing-modal')).toBeVisible();
-    await page.locator('[data-doctrine="fast_pastizzi"]').click();
+    await page.locator('[data-doctrine="fast_pastizzi"]').dispatchEvent('click');
+    await expect(page.locator('[data-doctrine="fast_pastizzi"]')).toHaveClass(/malta-btn-primary/);
     await page.locator('#btn-start-mission').click();
 
     await page.waitForFunction(() => {
@@ -489,6 +490,181 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       afterWall,
       { timeout: 12_000 },
     );
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('Mission 2 (Siege of Melite) launches and Guards defeat Roman Raiders in real combat', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // Tap Mission 2 pin (0.56 * 844, 0.58 * 390) -> Briefing -> Start Mission
+    await page.touchscreen.tap(844 * 0.56, 390 * 0.58);
+    const briefing = page.getByTestId('mission-briefing-modal');
+    await expect(briefing).toBeVisible();
+    await expect(briefing).toContainText('218 BC: The Siege of Melite');
+    await page.locator('#btn-start-mission').click();
+
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 2);
+    });
+
+    // Verify Melite Citadel and Guards exist, then spawn a Raider next to a Guard and verify Guard defeats it
+    const m2State = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const guard = battle.units.find((u: any) => u.kind === 'militia');
+      const gx = Math.floor(guard.sprite.x / 48);
+      const gy = Math.floor(guard.sprite.y / 48);
+      const raider = battle.spawnUnit('test_raider', 'raider', gx + 1, gy, 40);
+      return {
+        hasCitadel: battle.buildings.some((b: any) => b.kind === 'melite_citadel'),
+        guardCount: battle.units.filter((u: any) => u.kind === 'militia').length,
+        raiderId: raider.id,
+      };
+    });
+
+    expect(m2State.hasCitadel).toBe(true);
+    expect(m2State.guardCount).toBeGreaterThanOrEqual(2);
+
+    // Wait for Guard auto-defend combat to defeat the Raider
+    await page.waitForFunction(
+      (raiderId) => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const battle = game.scene.getScene('BattleScene');
+        return !battle.units.some((u: any) => u.id === raiderId);
+      },
+      m2State.raiderId,
+      { timeout: 10_000 },
+    );
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('Time Museum 5 Eras, Codex Did-You-Know, Choice Moment & Mission 6 (St. Paul’s Shipwreck) rescue', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // 1. Open "Malta Through Time" Living Museum modal and verify all 5 Eras including Modern Malta
+    await page.touchscreen.tap(86, 390 - 32);
+    const museumModal = page.getByTestId('living-museum-modal');
+    await expect(museumModal).toBeVisible();
+    await expect(museumModal).toContainText('Era 5 — Freedom & Modern Malta (1919–2008)');
+    await page.locator('#btn-close-museum').click();
+    await expect(museumModal).toHaveCount(0);
+
+    // 2. Open Mission 6 (St. Paul's Shipwreck) at (0.52 * 844, 0.49 * 390)
+    await page.touchscreen.tap(844 * 0.52, 390 * 0.49);
+    const briefing = page.getByTestId('mission-briefing-modal');
+    await expect(briefing).toBeVisible();
+    await expect(briefing).toContainText('60 AD: St. Paul’s Shipwreck');
+    await page.locator('#btn-start-mission').click();
+
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 6);
+    });
+
+    // 3. Verify Choice Moment modal pauses game & awards choice bonus
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').triggerChoiceMoment();
+    });
+    const choiceModal = page.getByTestId('choice-moment-modal');
+    await expect(choiceModal).toBeVisible();
+    await page.locator('#btn-choice-a').click();
+    await expect(choiceModal).toHaveCount(0);
+
+    // 4. Order Luzzu to rescue survivor_1 and verify rescue increments & unlocks Codex
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const luzzu = battle.units.find((u: any) => u.kind === 'luzzu');
+      const raft = battle.nodes.find((n: any) => n.id === 'survivor_1');
+      battle.selectOnlyUnit(luzzu.id);
+      battle.orderSelectedToNode(raft);
+    });
+
+    await page.waitForFunction(
+      () => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const battle = game.scene.getScene('BattleScene');
+        return battle.survivorsRescued >= 1;
+      },
+      null,
+      { timeout: 10_000 },
+    );
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('Chapters 7 (Arab-Era Farming) and 8 (Founding Valletta) launch cleanly from Archipelago Map', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    // Launch Chapter 7 (Gozo: 0.29 * 844, 0.24 * 390)
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+    await page.touchscreen.tap(844 * 0.29, 390 * 0.24);
+    await expect(page.getByTestId('mission-briefing-modal')).toContainText(
+      '870 AD: Arab-Era Farming & Irrigation',
+    );
+    await page.locator('#btn-start-mission').click();
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 7);
+    });
+
+    // Launch Chapter 8 (Mount Sciberras: 0.67 * 844, 0.56 * 390)
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+    await page.touchscreen.tap(844 * 0.67, 390 * 0.56);
+    await expect(page.getByTestId('mission-briefing-modal')).toContainText(
+      '1566 AD: Founding Valletta',
+    );
+    await page.locator('#btn-start-mission').click();
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 8);
+    });
 
     expect(consoleErrors).toEqual([]);
   });

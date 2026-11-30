@@ -43,8 +43,27 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setDepth(21);
 
-    // Top-right controls: Difficulty, Codex, Mute (all >= 48px touch targets)
+    // Top-right controls: Badges, Difficulty, Codex, Mute (all >= 44px touch targets)
     this.createTopControls(width);
+
+    // Bottom-left "Malta Through Time" Living Museum button
+    const museumBg = this.add
+      .rectangle(86, height - 32, 148, 44, 0x1e3a5f, 0.96)
+      .setStrokeStyle(2, 0xe6b84c)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(22);
+    this.add
+      .text(86, height - 32, '🏛️ Time Museum', {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fff8e7',
+      })
+      .setOrigin(0.5)
+      .setDepth(23);
+    museumBg.on('pointerdown', () => {
+      FeedbackManager.play('tap');
+      ModalOverlay.showLivingMuseumModal();
+    });
 
     // Mission Pins on Malta, Gozo, Comino
     this.createMissionPins(width, height);
@@ -272,7 +291,8 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       pin.on('pointerdown', () => {
         if (unlocked) {
           FeedbackManager.play('tap');
-          ModalOverlay.showMissionBriefingModal(mission, mission.id === 1, (opts) => {
+          const isPlayable = [1, 2, 6, 7, 8].includes(mission.id);
+          ModalOverlay.showMissionBriefingModal(mission, isPlayable, (opts) => {
             this.scene.start('BattleScene', {
               missionId: mission.id,
               resume: false,

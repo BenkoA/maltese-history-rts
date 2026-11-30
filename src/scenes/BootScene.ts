@@ -60,11 +60,13 @@ export class BootScene extends Phaser.Scene {
     this.makeQuarryTexture();
     this.makeOliveTreeTexture();
     this.makeFishShoalTexture();
+    this.makeSurvivorRaftTexture();
     this.makeCampTexture();
     this.makePastizzerijaTexture();
     this.makeRubbleWallTexture();
     this.makeTorriTexture();
     this.makeTempleTexture();
+    this.makeMeliteCitadelTexture();
     this.makePointerTexture();
   }
 
@@ -173,6 +175,18 @@ export class BootScene extends Phaser.Scene {
     g.destroy();
   }
 
+  private makeSurvivorRaftTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0x92400e, 1);
+    g.fillRoundedRect(8, 16, 32, 20, 5);
+    g.fillStyle(0xfef08a, 1);
+    g.fillRect(22, 6, 3, 18);
+    g.fillStyle(0xef4444, 1);
+    g.fillTriangle(25, 6, 37, 11, 25, 16);
+    g.generateTexture('tex_survivor_raft', 48, 48);
+    g.destroy();
+  }
+
   private makeCampTexture(): void {
     const g = this.add.graphics();
     g.fillStyle(0x92400e, 1);
@@ -240,6 +254,20 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(0xe6b84c, 1);
     g.fillCircle(32, 38, 8);
     g.generateTexture('tex_megalith_temple', 64, 64);
+    g.destroy();
+  }
+
+  private makeMeliteCitadelTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0xd8be82, 1);
+    g.fillRoundedRect(4, 14, 56, 42, 4);
+    g.fillStyle(0x9b7e46, 1);
+    g.fillRect(22, 32, 20, 24);
+    g.fillStyle(0xe6b84c, 1);
+    g.fillRect(4, 8, 12, 10);
+    g.fillRect(26, 8, 12, 10);
+    g.fillRect(48, 8, 12, 10);
+    g.generateTexture('tex_melite_citadel', 64, 64);
     g.destroy();
   }
 

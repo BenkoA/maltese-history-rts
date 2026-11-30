@@ -197,10 +197,10 @@ export class TouchInputController {
     ring.setStrokeStyle(2, 0xe6b84c, 0.75);
     container.add(ring);
 
-    const radius = 74;
-    const btnRadius = Math.max(32, MIN_TOUCH_HITBOX / 2);
+    const radius = 76;
+    const btnRadius = Math.max(30, MIN_TOUCH_HITBOX / 2);
     const step = (Math.PI * 2) / items.length;
-    const startAngle = -Math.PI / 2;
+    const startAngle = items.length === 4 ? -Math.PI * 0.75 : -Math.PI / 2;
 
     items.forEach((item, index) => {
       const angle = startAngle + index * step;
