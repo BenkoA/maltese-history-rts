@@ -35,6 +35,10 @@ export interface HudStatePayload {
   truceRemainingSeconds?: number;
   survivorsRescued?: number;
   hasShelter?: boolean;
+  stElmoHpPct?: number;
+  ohioHpPct?: number;
+  militiaCount?: number;
+  luzzuCount?: number;
   auraActive: boolean;
   difficulty: DifficultyMode;
   elapsedSeconds: number;
@@ -424,6 +428,25 @@ export class HudScene extends Phaser.Scene {
       this.objectiveText.setText(
         `🏰 Hold Melite: ${left}s   🧱 Ħajt tas-Sejjieħ: ${walls}/6${auraTag}${paceTag}`,
       );
+    } else if (state.missionId === 3) {
+      const left = Math.max(0, Math.ceil(state.truceRemainingSeconds ?? 0));
+      const hpPct = state.stElmoHpPct ?? 100;
+      const luzzus = state.luzzuCount ?? 1;
+      this.objectiveText.setText(
+        `🛡️ St. Elmo: ${hpPct}% (${left}s)   ⛵ Luzzu: ${luzzus}/3${auraTag}${paceTag}`,
+      );
+    } else if (state.missionId === 4) {
+      const torri = state.torriBuilt ?? 0;
+      const guards = state.militiaCount ?? 0;
+      this.objectiveText.setText(
+        `🗼 Torri: ${torri}/3   ⚔️ Battaglioni: ${guards}/4${auraTag}${paceTag}`,
+      );
+    } else if (state.missionId === 5) {
+      const ohioPct = state.ohioHpPct ?? 100;
+      const rescued = state.survivorsRescued ?? 0;
+      this.objectiveText.setText(
+        `🚢 SS Ohio Hull: ${ohioPct}%   ⛵ Rafts: ${rescued}/2${auraTag}${paceTag}`,
+      );
     } else if (state.missionId === 6) {
       const rescued = state.survivorsRescued ?? 0;
       const shelter = state.hasShelter ? '✅' : '⏳';
@@ -435,7 +458,7 @@ export class HudScene extends Phaser.Scene {
       this.objectiveText.setText(
         `🌾 Food: ${provisions}/120   🧱 Ħajt tas-Sejjieħ: ${walls}/4${auraTag}${paceTag}`,
       );
-    } else if (state.missionId === 8) {
+    } else if (state.missionId === 8 || state.missionId === 99) {
       const walls = state.wallsBuilt ?? 0;
       const torri = state.torriBuilt ?? 0;
       const shelter = state.hasShelter ? '✅' : '⏳';

@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { CAMPAIGN_MISSIONS } from '../data/codex';
+import { SKIRMISH_MISSION_ID } from '../data/missions/skirmish';
 import { LicenseManager } from '../services/LicenseManager';
 import { SaveManager } from '../services/SaveManager';
 import { FeedbackManager } from '../systems/FeedbackManager';
 import { ModalOverlay } from '../ui/ModalOverlay';
+import { resolveSpriteTexture } from './BootScene';
 
 export class ArchipelagoMapScene extends Phaser.Scene {
   private mapGraphics!: Phaser.GameObjects.Graphics;
@@ -16,11 +18,13 @@ export class ArchipelagoMapScene extends Phaser.Scene {
 
   public create(): void {
     const { width, height } = this.scale;
+    FeedbackManager.startAmbientMusic('map');
 
     // Deep Mediterranean Sea background
     this.add.rectangle(width / 2, height / 2, width, height, 0x0d2538);
     this.mapGraphics = this.add.graphics();
     this.drawArchipelago(width, height);
+    this.drawVoyageTrail(width, height);
     this.drawLivingRestorations(width, height);
 
     // Top Header Bar
@@ -63,6 +67,43 @@ export class ArchipelagoMapScene extends Phaser.Scene {
     museumBg.on('pointerdown', () => {
       FeedbackManager.play('tap');
       ModalOverlay.showLivingMuseumModal();
+    });
+
+    // Bottom-right "Skirmish Island" button (Parent Gate protected until unlocked)
+    const skirmishUnlocked = LicenseManager.isSkirmishUnlocked();
+    const skirmishX = width - 86;
+    const skirmishY = height - 32;
+    const skirmishBg = this.add
+      .rectangle(skirmishX, skirmishY, 148, 44, skirmishUnlocked ? 0x15803d : 0x334155, 0.96)
+      .setStrokeStyle(2, 0xe6b84c)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(22);
+    this.add
+      .text(skirmishX, skirmishY, skirmishUnlocked ? '⚔️ Skirmish' : '🔒 Skirmish', {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fff8e7',
+      })
+      .setOrigin(0.5)
+      .setDepth(23);
+    skirmishBg.on('pointerdown', () => {
+      if (LicenseManager.isSkirmishUnlocked()) {
+        FeedbackManager.play('tap');
+        ModalOverlay.showSkirmishSetupModal((opts) => {
+          this.scene.start('BattleScene', {
+            missionId: SKIRMISH_MISSION_ID,
+            resume: false,
+            doctrine: opts.doctrine,
+            skirmishEra: opts.era,
+            skirmishPace: opts.pace,
+          });
+        });
+      } else {
+        FeedbackManager.play('locked');
+        ModalOverlay.showParentGate('Skirmish Island Mode', () => {
+          this.scene.restart();
+        });
+      }
     });
 
     // Mission Pins on Malta, Gozo, Comino
@@ -144,33 +185,123 @@ export class ArchipelagoMapScene extends Phaser.Scene {
     });
   }
 
+  private drawVoyageTrail(width: number, height: number): void {
+    const chronologicalIds = [1, 2, 6, 7, 3, 8, 4, 5];
+    const ordered = chronologicalIds
+      .map((id) => CAMPAIGN_MISSIONS.find((m) => m.id === id))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m));
+
+    const trail = this.add.graphics().setDepth(8);
+    for (let i = 0; i < ordered.length - 1; i++) {
+      const a = ordered[i];
+      const b = ordered[i + 1];
+      const ax = width * a.mapPin.xRatio;
+      const ay = height * a.mapPin.yRatio;
+      const bx = width * b.mapPin.xRatio;
+      const by = height * b.mapPin.yRatio;
+      const dist = Math.hypot(bx - ax, by - ay);
+      const steps = Math.max(4, Math.floor(dist / 13));
+      const unlockedSeg =
+        LicenseManager.isMissionUnlocked(a.id) && LicenseManager.isMissionUnlocked(b.id);
+      trail.fillStyle(unlockedSeg ? 0xfacc15 : 0x94a3b8, unlockedSeg ? 0.65 : 0.35);
+      for (let s = 1; s < steps; s++) {
+        const t = s / steps;
+        const px = ax + (bx - ax) * t;
+        const py = ay + (by - ay) * t - Math.sin(t * Math.PI) * 8;
+        trail.fillCircle(px, py, 2.2);
+      }
+    }
+  }
+
   private drawLivingRestorations(width: number, height: number): void {
     const m1Stars = SaveManager.getMissionStars(1);
     const m2Stars = SaveManager.getMissionStars(2);
     const m3Stars = SaveManager.getMissionStars(3);
+    const m4Stars = SaveManager.getMissionStars(4);
+    const m5Stars = SaveManager.getMissionStars(5);
+    const m6Stars = SaveManager.getMissionStars(6);
+    const m7Stars = SaveManager.getMissionStars(7);
+    const m8Stars = SaveManager.getMissionStars(8);
 
     // Mission 1 restoration: Ħaġar Qim & Ġgantija megaliths
     if (m1Stars > 0) {
-      this.add.image(width * 0.60, height * 0.74, 'tex_megalith_temple').setScale(0.5);
-      this.add.image(width * 0.28, height * 0.27, 'tex_megalith_temple').setScale(0.42);
+      const tTex = resolveSpriteTexture(this, 'megalith_temple_01', 'tex_megalith_temple');
+      this.add
+        .image(width * 0.6, height * 0.75, tTex.key, tTex.frame)
+        .setDisplaySize(32, 32)
+        .setDepth(10);
+      this.add
+        .image(width * 0.23, height * 0.23, tTex.key, tTex.frame)
+        .setDisplaySize(28, 28)
+        .setDepth(10);
     }
 
-    // Mission 2 restoration: Mdina golden walls
-    if (m2Stars > 0) {
-      this.add.image(width * 0.56, height * 0.59, 'tex_rubble_wall').setScale(0.6);
+    // Mission 2 & 7 restoration: Ħajt tas-Sejjieħ dry-stone walls
+    if (m2Stars > 0 || m7Stars > 0) {
+      const wTex = resolveSpriteTexture(this, 'hajt_sejjieh_01', 'tex_rubble_wall');
+      this.add
+        .image(width * 0.54, height * 0.62, wTex.key, wTex.frame)
+        .setDisplaySize(28, 28)
+        .setAngle(26)
+        .setDepth(10);
     }
 
-    // Mission 3 restoration: Animated Luzzu in Marsaxlokk Bay
-    if (m3Stars > 0 || m1Stars >= 2) {
-      const luzzu = this.add.image(width * 0.77, height * 0.75, 'tex_luzzu').setScale(0.65);
+    // Animated Marsaxlokk & St. Paul's Bay Luzzu boats (always show gentle harbour life, extra boat on stars)
+    const lTex = resolveSpriteTexture(this, 'luzzu_boat_01', 'tex_luzzu');
+    const luzzu1 = this.add
+      .image(width * 0.77, height * 0.74, lTex.key, lTex.frame)
+      .setDisplaySize(32, 26)
+      .setDepth(11);
+    this.tweens.add({
+      targets: luzzu1,
+      y: luzzu1.y - 4,
+      duration: 1400,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    if (m6Stars > 0 || m3Stars > 0 || m1Stars >= 2) {
+      const luzzu2 = this.add
+        .image(width * 0.49, height * 0.45, lTex.key, lTex.frame)
+        .setDisplaySize(28, 22)
+        .setFlipX(true)
+        .setDepth(11);
       this.tweens.add({
-        targets: luzzu,
-        y: luzzu.y - 5,
-        duration: 1400,
+        targets: luzzu2,
+        y: luzzu2.y - 4,
+        duration: 1650,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.easeInOut',
       });
+    }
+
+    // Mission 4 & 8 restoration: Coastal Torri beacon & Valletta fortifications
+    if (m4Stars > 0 || m8Stars > 0) {
+      const torriTex = resolveSpriteTexture(this, 'torri_watchtower_01', 'tex_torri');
+      this.add
+        .image(width * 0.34, height * 0.21, torriTex.key, torriTex.frame)
+        .setDisplaySize(28, 28)
+        .setDepth(10);
+      const beacon = this.add.circle(width * 0.34, height * 0.18, 4, 0xf97316, 0.85).setDepth(11);
+      this.tweens.add({
+        targets: beacon,
+        scale: 1.5,
+        alpha: 0.25,
+        duration: 900,
+        yoyo: true,
+        repeat: -1,
+      });
+    }
+
+    // Mission 5 restoration: SS Ohio anchored off Grand Harbour
+    if (m5Stars > 0) {
+      const ohioTex = resolveSpriteTexture(this, 'ss_ohio_tanker_01', 'tex_convoy');
+      this.add
+        .image(width * 0.78, height * 0.56, ohioTex.key, ohioTex.frame)
+        .setDisplaySize(38, 26)
+        .setDepth(11);
     }
   }
 
@@ -291,8 +422,7 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       pin.on('pointerdown', () => {
         if (unlocked) {
           FeedbackManager.play('tap');
-          const isPlayable = [1, 2, 6, 7, 8].includes(mission.id);
-          ModalOverlay.showMissionBriefingModal(mission, isPlayable, (opts) => {
+          ModalOverlay.showMissionBriefingModal(mission, true, (opts) => {
             this.scene.start('BattleScene', {
               missionId: mission.id,
               resume: false,

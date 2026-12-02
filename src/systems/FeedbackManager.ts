@@ -5,6 +5,9 @@ export type SoundCue = 'tap' | 'chisel' | 'splash' | 'bakery' | 'bell' | 'victor
 class FeedbackManagerService {
   private audioCtx: AudioContext | null = null;
   private muted: boolean;
+  private ambientTimer: number | null = null;
+  private ambientStep = 0;
+  private ambientMode: 'map' | 'battle' = 'map';
 
   constructor() {
     this.muted = SaveManager.isMuted();
@@ -17,7 +20,44 @@ class FeedbackManagerService {
   public toggleMute(): boolean {
     this.muted = !this.muted;
     SaveManager.setMuted(this.muted);
+    if (!this.muted) {
+      this.getContext();
+    }
     return this.muted;
+  }
+
+  public startAmbientMusic(mode: 'map' | 'battle' = 'map'): void {
+    this.ambientMode = mode;
+    if (typeof window === 'undefined') return;
+    if (this.ambientTimer !== null) {
+      window.clearInterval(this.ambientTimer);
+      this.ambientTimer = null;
+    }
+    const mapMotif = [293.66, 369.99, 440.0, 493.88, 587.33, 493.88, 440.0, 369.99];
+    const battleMotif = [293.66, 329.63, 440.0, 523.25, 440.0, 392.0, 329.63, 293.66];
+    const intervalMs = mode === 'map' ? 1450 : 1200;
+
+    this.ambientTimer = window.setInterval(() => {
+      if (this.muted) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (!this.audioCtx || this.audioCtx.state !== 'running') return;
+
+      const notes = this.ambientMode === 'map' ? mapMotif : battleMotif;
+      const freq = notes[this.ambientStep % notes.length];
+      this.ambientStep += 1;
+      const now = this.audioCtx.currentTime;
+      this.tone(this.audioCtx, freq, freq * 0.998, 0.45, 'triangle', 0.022, now);
+      if (this.ambientStep % 2 === 1) {
+        this.tone(this.audioCtx, freq * 1.5, freq * 1.5, 0.35, 'sine', 0.01, now + 0.04);
+      }
+    }, intervalMs);
+  }
+
+  public stopAmbientMusic(): void {
+    if (this.ambientTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.ambientTimer);
+      this.ambientTimer = null;
+    }
   }
 
   private getContext(): AudioContext | null {

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   BUILDING_COSTS,
   FRAME_KEYS,
+  getMissionSpriteTheme,
   MIN_TOUCH_HITBOX,
   PASTIZZI_AURA_RADIUS,
   PASTIZZI_BAKE_COOLDOWN_MS,
@@ -29,6 +30,33 @@ import {
   MISSION2_TRUCE_SECONDS_EXPLORER,
 } from '../data/missions/mission2';
 import {
+  createMission3Grid,
+  MISSION3_CAMP_TILE,
+  MISSION3_LUZZU_SPAWN_TILE,
+  MISSION3_NODES,
+  MISSION3_SIEGE_SECONDS_COMMANDER,
+  MISSION3_SIEGE_SECONDS_EXPLORER,
+  MISSION3_ST_ELMO_TILE,
+} from '../data/missions/mission3';
+import {
+  createMission4Grid,
+  MISSION4_BATTAGLIONI_GOAL,
+  MISSION4_CAMP_TILE,
+  MISSION4_LUZZU_SPAWN_TILE,
+  MISSION4_NODES,
+  MISSION4_TORRI_GOAL,
+} from '../data/missions/mission4';
+import {
+  createMission5Grid,
+  MISSION5_CAMP_TILE,
+  MISSION5_DOCK_TILE,
+  MISSION5_LUZZU_SPAWN_TILE,
+  MISSION5_NODES,
+  MISSION5_OHIO_GOAL_TILE,
+  MISSION5_OHIO_START_TILE,
+  MISSION5_TOTAL_SURVIVORS,
+} from '../data/missions/mission5';
+import {
   createMission6Grid,
   MISSION6_CAMP_TILE,
   MISSION6_LUZZU_SPAWN_TILE,
@@ -51,6 +79,13 @@ import {
   MISSION8_TORRI_GOAL,
   MISSION8_WALLS_GOAL,
 } from '../data/missions/mission8';
+import {
+  createSkirmishGrid,
+  SKIRMISH_CAMP_TILE,
+  SKIRMISH_LUZZU_SPAWN_TILE,
+  SKIRMISH_MISSION_ID,
+  SKIRMISH_NODES,
+} from '../data/missions/skirmish';
 import { SaveManager } from '../services/SaveManager';
 import { EconomySystem } from '../systems/EconomySystem';
 import { FeedbackManager } from '../systems/FeedbackManager';
@@ -141,6 +176,12 @@ export class BattleScene extends Phaser.Scene {
   private fogGraphics!: Phaser.GameObjects.Graphics;
   private pathGraphics!: Phaser.GameObjects.Graphics;
   private rallyGraphics!: Phaser.GameObjects.Graphics;
+  private hpBarGraphics!: Phaser.GameObjects.Graphics;
+  private waveFoamGraphics!: Phaser.GameObjects.Graphics;
+  private skirmishEra?: number;
+  private skirmishPace?: 'peaceful' | 'balanced' | 'siege';
+  private wakeTimerMs = 0;
+  private convoyTimerMs = 0;
   private revealedTiles = new Set<string>();
   private statusBanner = '';
   private bannerTimerMs = 0;
@@ -169,8 +210,12 @@ export class BattleScene extends Phaser.Scene {
     resume?: boolean;
     doctrine?: DoctrineId;
     grandMaster?: boolean;
+    skirmishEra?: number;
+    skirmishPace?: 'peaceful' | 'balanced' | 'siege';
   }): void {
     this.missionId = data?.missionId ?? 1;
+    this.skirmishEra = data?.skirmishEra;
+    this.skirmishPace = data?.skirmishPace;
     const resumeSnapshot = data?.resume ? SaveManager.getActiveMission() : null;
 
     this.difficulty = resumeSnapshot?.difficulty ?? SaveManager.getDifficulty();
@@ -184,6 +229,7 @@ export class BattleScene extends Phaser.Scene {
     this.economyBuildingLost = false;
     this.torriAttackTimerMs = 0;
     this.bakeCooldownMs = 0;
+    this.convoyTimerMs = 0;
     this.choiceShown = false;
     this.survivorsRescued = 0;
     this.stats = resumeSnapshot?.stats
@@ -210,13 +256,21 @@ export class BattleScene extends Phaser.Scene {
     this.grid =
       this.missionId === 2
         ? createMission2Grid()
-        : this.missionId === 6
-          ? createMission6Grid()
-          : this.missionId === 7
-            ? createMission7Grid()
-            : this.missionId === 8
-              ? createMission8Grid()
-              : createMission1Grid();
+        : this.missionId === 3
+          ? createMission3Grid()
+          : this.missionId === 4
+            ? createMission4Grid()
+            : this.missionId === 5
+              ? createMission5Grid()
+              : this.missionId === 6
+                ? createMission6Grid()
+                : this.missionId === 7
+                  ? createMission7Grid()
+                  : this.missionId === 8
+                    ? createMission8Grid()
+                    : this.missionId === SKIRMISH_MISSION_ID
+                      ? createSkirmishGrid()
+                      : createMission1Grid();
     this.pathfinder = new GridPathfinder(this.grid);
     this.economy = new EconomySystem(
       this.difficulty,
@@ -230,9 +284,11 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
     this.renderTerrain();
 
-    // Path trails, rally line & Fog of war overlay
+    // Path trails, rally line, HP bars & Fog of war overlay
+    this.waveFoamGraphics = this.add.graphics().setDepth(4);
     this.pathGraphics = this.add.graphics().setDepth(28);
     this.rallyGraphics = this.add.graphics().setDepth(29);
+    this.hpBarGraphics = this.add.graphics().setDepth(42);
     this.fogGraphics = this.add.graphics().setDepth(90);
 
     // Spawn nodes, buildings, and units (either fresh or restored)
@@ -242,6 +298,15 @@ export class BattleScene extends Phaser.Scene {
     } else if (this.missionId === 2) {
       this.spawnInitialMission2Entities();
       this.onboardingStep = 'done';
+    } else if (this.missionId === 3) {
+      this.spawnInitialMission3Entities();
+      this.onboardingStep = 'done';
+    } else if (this.missionId === 4) {
+      this.spawnInitialMission4Entities();
+      this.onboardingStep = 'done';
+    } else if (this.missionId === 5) {
+      this.spawnInitialMission5Entities();
+      this.onboardingStep = 'done';
     } else if (this.missionId === 6) {
       this.spawnInitialMission6Entities();
       this.onboardingStep = 'done';
@@ -250,6 +315,9 @@ export class BattleScene extends Phaser.Scene {
       this.onboardingStep = 'done';
     } else if (this.missionId === 8) {
       this.spawnInitialMission8Entities();
+      this.onboardingStep = 'done';
+    } else if (this.missionId === SKIRMISH_MISSION_ID) {
+      this.spawnInitialSkirmishEntities();
       this.onboardingStep = 'done';
     } else {
       this.spawnInitialMission1Entities();
@@ -281,18 +349,10 @@ export class BattleScene extends Phaser.Scene {
     this.emitHudState();
 
     // Center camera around starting camp / citadel
-    const focusTile =
-      this.missionId === 2
-        ? MISSION2_CITADEL_TILE
-        : this.missionId === 6
-          ? MISSION6_CAMP_TILE
-          : this.missionId === 7
-            ? MISSION7_CAMP_TILE
-            : this.missionId === 8
-              ? MISSION8_CAMP_TILE
-              : MISSION1_CAMP_TILE;
+    const focusTile = this.getMissionCampTile();
     const campPos = this.tileToWorld(focusTile.tx + 2, focusTile.ty);
     this.cameras.main.centerOn(campPos.x, campPos.y);
+    FeedbackManager.startAmbientMusic('battle');
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off('hud:action', this.handleHudAction, this);
@@ -321,12 +381,70 @@ export class BattleScene extends Phaser.Scene {
 
         g.fillStyle(color, 1);
         g.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        g.lineStyle(1, 0x000000, 0.08);
-        g.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
 
-        if (tile === 'water') {
-          g.lineStyle(1, 0x38bdf8, 0.28);
+        // Organic Mediterranean texture speckles & shoreline bevels
+        const hash = (tx * 73 + ty * 37) % 11;
+        if (tile === 'grass' || tile === 'plateau') {
+          g.fillStyle(tile === 'plateau' ? 0xc2b278 : 0x6b8c3b, 0.42);
+          g.fillCircle(px + 10 + hash * 2, py + 14 + (hash % 5) * 4, 2.5);
+          if (hash % 3 === 0) {
+            g.fillStyle(0xd9c89e, 0.35);
+            g.fillCircle(px + 34 - hash, py + 32, 2);
+          }
+        } else if (tile === 'sand') {
+          g.fillStyle(0xf6e6b8, 0.45);
+          g.fillCircle(px + 14 + hash, py + 22, 3);
+        } else if (tile === 'cliff') {
+          g.fillStyle(0x57534e, 0.55);
+          g.fillRect(px + 4, py + TILE_SIZE - 8, TILE_SIZE - 8, 6);
+          g.fillStyle(0xa8a29e, 0.35);
+          g.fillRect(px + 6, py + 6, TILE_SIZE - 14, 5);
+        } else if (tile === 'water') {
+          g.lineStyle(1.5, 0x38bdf8, 0.3);
           g.lineBetween(px + 8, py + 24, px + 36, py + 24);
+        }
+
+        g.lineStyle(1, 0x000000, 0.05);
+        g.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+      }
+    }
+  }
+
+  private renderAnimatedSeafoam(timeMs: number): void {
+    const g = this.waveFoamGraphics;
+    g.clear();
+    const pulse = 0.45 + 0.3 * Math.sin(timeMs * 0.0035);
+    const shift = Math.sin(timeMs * 0.0035) * 2.5;
+    g.lineStyle(3, 0xe0f2fe, pulse);
+
+    const rows = this.grid.length;
+    const cols = this.grid[0]?.length ?? 0;
+    for (let ty = 0; ty < rows; ty++) {
+      for (let tx = 0; tx < cols; tx++) {
+        if (this.grid[ty][tx] !== 'water') continue;
+        const px = tx * TILE_SIZE;
+        const py = ty * TILE_SIZE;
+        if (ty > 0 && this.grid[ty - 1][tx] !== 'water') {
+          g.lineBetween(px + 2, py + 3 + shift, px + TILE_SIZE - 2, py + 3 + shift);
+        }
+        if (tx > 0 && this.grid[ty][tx - 1] !== 'water') {
+          g.lineBetween(px + 3 + shift, py + 2, px + 3 + shift, py + TILE_SIZE - 2);
+        }
+        if (ty < rows - 1 && this.grid[ty + 1][tx] !== 'water') {
+          g.lineBetween(
+            px + 2,
+            py + TILE_SIZE - 3 - shift,
+            px + TILE_SIZE - 2,
+            py + TILE_SIZE - 3 - shift,
+          );
+        }
+        if (tx < cols - 1 && this.grid[ty][tx + 1] !== 'water') {
+          g.lineBetween(
+            px + TILE_SIZE - 3 - shift,
+            py + 2,
+            px + TILE_SIZE - 3 - shift,
+            py + TILE_SIZE - 2,
+          );
         }
       }
     }
@@ -432,6 +550,166 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
+  private spawnInitialMission3Entities(): void {
+    for (const n of MISSION3_NODES) {
+      this.spawnNode(n.id, n.kind, n.tx, n.ty, n.remaining, n.remaining);
+    }
+    this.spawnBuilding('camp_1', 'camp', MISSION3_CAMP_TILE.tx, MISSION3_CAMP_TILE.ty, 100, 180);
+    this.spawnBuilding(
+      'st_elmo_1',
+      'melite_citadel',
+      MISSION3_ST_ELMO_TILE.tx,
+      MISSION3_ST_ELMO_TILE.ty,
+      100,
+      260,
+    );
+    // Decorative Ottoman galley offshore
+    const galleyPos = this.tileToWorld(21, 5);
+    const galleyTex = resolveSpriteTexture(this, 'ottoman_galley_01', 'tex_luzzu');
+    const galley = this.add
+      .image(galleyPos.x, galleyPos.y, galleyTex.key, galleyTex.frame)
+      .setDisplaySize(64, 56)
+      .setDepth(19);
+    this.tweens.add({
+      targets: galley,
+      y: galleyPos.y - 5,
+      duration: 1600,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    this.spawnUnit('builder_1', 'builder', MISSION3_CAMP_TILE.tx + 1, MISSION3_CAMP_TILE.ty);
+    this.spawnUnit('builder_2', 'builder', MISSION3_ST_ELMO_TILE.tx - 1, MISSION3_ST_ELMO_TILE.ty);
+    this.spawnUnit('guard_1', 'militia', MISSION3_ST_ELMO_TILE.tx + 1, MISSION3_ST_ELMO_TILE.ty);
+    this.spawnUnit('guard_2', 'militia', MISSION3_ST_ELMO_TILE.tx, MISSION3_ST_ELMO_TILE.ty - 1);
+    this.spawnUnit(
+      'luzzu_1',
+      'luzzu',
+      MISSION3_LUZZU_SPAWN_TILE.tx,
+      MISSION3_LUZZU_SPAWN_TILE.ty,
+    );
+  }
+
+  private spawnInitialMission4Entities(): void {
+    for (const n of MISSION4_NODES) {
+      this.spawnNode(n.id, n.kind, n.tx, n.ty, n.remaining, n.remaining);
+    }
+    this.spawnBuilding('camp_1', 'camp', MISSION4_CAMP_TILE.tx, MISSION4_CAMP_TILE.ty, 100, 200);
+    this.spawnBuilding('m4_torri_1', 'torri', 10, 6, 100);
+    this.spawnUnit('builder_1', 'builder', MISSION4_CAMP_TILE.tx + 1, MISSION4_CAMP_TILE.ty);
+    this.spawnUnit('builder_2', 'builder', MISSION4_CAMP_TILE.tx - 1, MISSION4_CAMP_TILE.ty);
+    this.spawnUnit('guard_1', 'militia', MISSION4_CAMP_TILE.tx + 2, MISSION4_CAMP_TILE.ty + 1);
+    this.spawnUnit('guard_2', 'militia', MISSION4_CAMP_TILE.tx + 2, MISSION4_CAMP_TILE.ty - 1);
+    this.spawnUnit(
+      'luzzu_1',
+      'luzzu',
+      MISSION4_LUZZU_SPAWN_TILE.tx,
+      MISSION4_LUZZU_SPAWN_TILE.ty,
+    );
+  }
+
+  private spawnInitialMission5Entities(): void {
+    for (const n of MISSION5_NODES) {
+      this.spawnNode(n.id, n.kind, n.tx, n.ty, n.remaining, n.remaining);
+    }
+    this.spawnBuilding('camp_1', 'camp', MISSION5_CAMP_TILE.tx, MISSION5_CAMP_TILE.ty, 100, 200);
+    this.spawnBuilding(
+      'dock_1',
+      'melite_citadel',
+      MISSION5_DOCK_TILE.tx,
+      MISSION5_DOCK_TILE.ty,
+      100,
+      240,
+    );
+    this.spawnBuilding('m5_torri_1', 'torri', 9, 7, 100);
+    this.spawnUnit('builder_1', 'builder', MISSION5_CAMP_TILE.tx + 1, MISSION5_CAMP_TILE.ty);
+    this.spawnUnit('builder_2', 'builder', MISSION5_CAMP_TILE.tx - 1, MISSION5_CAMP_TILE.ty);
+    this.spawnUnit('guard_1', 'militia', 12, 7);
+    this.spawnUnit(
+      'luzzu_1',
+      'luzzu',
+      MISSION5_LUZZU_SPAWN_TILE.tx,
+      MISSION5_LUZZU_SPAWN_TILE.ty,
+    );
+    const ohio = this.spawnUnit(
+      'ss_ohio',
+      'convoy',
+      MISSION5_OHIO_START_TILE.tx,
+      MISSION5_OHIO_START_TILE.ty,
+      240,
+    );
+    ohio.path = this.pathfinder.findPath(
+      MISSION5_OHIO_START_TILE,
+      MISSION5_OHIO_GOAL_TILE,
+      'water',
+      true,
+    );
+  }
+
+  private spawnInitialSkirmishEntities(): void {
+    for (const n of SKIRMISH_NODES) {
+      this.spawnNode(n.id, n.kind, n.tx, n.ty, n.remaining, n.remaining);
+    }
+    this.spawnBuilding('camp_1', 'camp', SKIRMISH_CAMP_TILE.tx, SKIRMISH_CAMP_TILE.ty, 100, 220);
+    this.spawnUnit('builder_1', 'builder', SKIRMISH_CAMP_TILE.tx + 1, SKIRMISH_CAMP_TILE.ty);
+    this.spawnUnit('builder_2', 'builder', SKIRMISH_CAMP_TILE.tx - 1, SKIRMISH_CAMP_TILE.ty);
+    this.spawnUnit('guard_1', 'militia', SKIRMISH_CAMP_TILE.tx + 2, SKIRMISH_CAMP_TILE.ty);
+    this.spawnUnit('guard_2', 'militia', SKIRMISH_CAMP_TILE.tx, SKIRMISH_CAMP_TILE.ty + 1);
+    this.spawnUnit(
+      'luzzu_1',
+      'luzzu',
+      SKIRMISH_LUZZU_SPAWN_TILE.tx,
+      SKIRMISH_LUZZU_SPAWN_TILE.ty,
+    );
+  }
+
+  private getMissionCampTile(): { tx: number; ty: number } {
+    switch (this.missionId) {
+      case 2:
+        return MISSION2_CITADEL_TILE;
+      case 3:
+        return MISSION3_CAMP_TILE;
+      case 4:
+        return MISSION4_CAMP_TILE;
+      case 5:
+        return MISSION5_CAMP_TILE;
+      case 6:
+        return MISSION6_CAMP_TILE;
+      case 7:
+        return MISSION7_CAMP_TILE;
+      case 8:
+        return MISSION8_CAMP_TILE;
+      case SKIRMISH_MISSION_ID:
+        return SKIRMISH_CAMP_TILE;
+      default:
+        return MISSION1_CAMP_TILE;
+    }
+  }
+
+  private getMissionLuzzuTile(): { tx: number; ty: number } {
+    switch (this.missionId) {
+      case 2:
+        return MISSION2_LUZZU_SPAWN_TILE;
+      case 3:
+        return MISSION3_LUZZU_SPAWN_TILE;
+      case 4:
+        return MISSION4_LUZZU_SPAWN_TILE;
+      case 5:
+        return MISSION5_LUZZU_SPAWN_TILE;
+      case 6:
+        return MISSION6_LUZZU_SPAWN_TILE;
+      case 7:
+        return MISSION7_LUZZU_SPAWN_TILE;
+      case 8:
+        return MISSION8_LUZZU_SPAWN_TILE;
+      case SKIRMISH_MISSION_ID:
+        return SKIRMISH_LUZZU_SPAWN_TILE;
+      default:
+        return MISSION1_LUZZU_SPAWN_TILE;
+    }
+  }
+
   private restoreFromSnapshot(snap: ActiveMissionSnapshot): void {
     for (const n of snap.nodes) {
       const def = MISSION1_NODES.find((m) => m.id === n.id);
@@ -447,6 +725,14 @@ export class BattleScene extends Phaser.Scene {
       const entity = this.spawnUnit(u.id, u.kind, tx, ty, u.hp);
       entity.sprite.setPosition(u.x, u.y);
       entity.selectionRing.setPosition(u.x, u.y);
+      if (this.missionId === 5 && u.kind === 'convoy') {
+        entity.path = this.pathfinder.findPath(
+          { tx, ty },
+          MISSION5_OHIO_GOAL_TILE,
+          'water',
+          true,
+        );
+      }
     }
   }
 
@@ -465,6 +751,17 @@ export class BattleScene extends Phaser.Scene {
       .setDisplaySize(MIN_TOUCH_HITBOX, MIN_TOUCH_HITBOX)
       .setInteractive({ useHandCursor: true })
       .setDepth(20);
+
+    if (kind === 'olive_tree') {
+      this.tweens.add({
+        targets: sprite,
+        angle: { from: -2.5, to: 2.5 },
+        duration: 1800 + ((tx * 137 + ty * 91) % 600),
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
 
     const remainingLabel = this.add
       .text(pos.x, pos.y + 22, `${remaining}/${maxRemaining}`, {
@@ -504,7 +801,9 @@ export class BattleScene extends Phaser.Scene {
     hp = 120,
   ): BuildingEntity {
     const pos = this.tileToWorld(tx, ty);
-    const tex = resolveSpriteTexture(this, FRAME_KEYS[kind], `tex_${kind}`);
+    const theme = getMissionSpriteTheme(this.missionId, this.skirmishEra);
+    const frameKey = kind === 'melite_citadel' ? theme.citadelFrame : FRAME_KEYS[kind];
+    const tex = resolveSpriteTexture(this, frameKey, `tex_${kind}`);
     const size = kind === 'megalith_temple' || kind === 'melite_citadel' ? 64 : MIN_TOUCH_HITBOX;
     const sprite = this.add
       .image(pos.x, pos.y, tex.key, tex.frame)
@@ -530,7 +829,8 @@ export class BattleScene extends Phaser.Scene {
             .setDepth(30)
         : undefined;
 
-    const entity: BuildingEntity = { id, kind, tx, ty, sprite, hp, maxHp: 120, progress, label };
+    const maxHp = Math.max(120, hp);
+    const entity: BuildingEntity = { id, kind, tx, ty, sprite, hp, maxHp, progress, label };
     if (kind === 'rubble_wall') {
       this.pathfinder.setBlockedTile(tx, ty, true);
     }
@@ -569,26 +869,35 @@ export class BattleScene extends Phaser.Scene {
     hp = 100,
   ): UnitEntity {
     const pos = this.tileToWorld(tx, ty);
-    const tex = resolveSpriteTexture(this, FRAME_KEYS[kind], `tex_${kind}`);
+    const theme = getMissionSpriteTheme(this.missionId, this.skirmishEra);
+    const frameKey =
+      kind === 'militia'
+        ? theme.militiaFrame
+        : kind === 'raider'
+          ? theme.raiderFrame
+          : FRAME_KEYS[kind];
+    const tex = resolveSpriteTexture(this, frameKey, `tex_${kind}`);
     const selectionRing = this.add
       .circle(pos.x, pos.y, 24, 0xe6b84c, 0.2)
       .setStrokeStyle(2, 0xe6b84c, 1)
       .setVisible(false)
       .setDepth(34);
 
+    const unitSize = kind === 'convoy' ? 64 : MIN_TOUCH_HITBOX;
     const sprite = this.add
       .image(pos.x, pos.y, tex.key, tex.frame)
-      .setDisplaySize(MIN_TOUCH_HITBOX, MIN_TOUCH_HITBOX)
+      .setDisplaySize(unitSize, kind === 'convoy' ? 48 : unitSize)
       .setInteractive({ useHandCursor: true })
       .setDepth(35);
 
+    const maxHp = Math.max(hp, kind === 'convoy' ? 240 : 100);
     const unit: UnitEntity = {
       id,
       kind,
       sprite,
       selectionRing,
       hp,
-      maxHp: 100,
+      maxHp,
       path: [],
       targetNodeId: null,
       targetBuildingId: null,
@@ -654,6 +963,12 @@ export class BattleScene extends Phaser.Scene {
       this.showBanner('Tap a glowing green square to build!');
       return;
     }
+    if (unit.kind === 'convoy') {
+      FeedbackManager.play('tap');
+      const pct = Math.round((unit.hp / unit.maxHp) * 100);
+      this.showBanner(`SS Ohio Tanker: ${pct}% Hull — Sail Luzzu nearby to repair!`);
+      return;
+    }
     FeedbackManager.play('tap');
 
     const now = this.time.now;
@@ -699,12 +1014,12 @@ export class BattleScene extends Phaser.Scene {
         {
           id: 'temple',
           label:
-            this.missionId === 2 || this.missionId === 7 || this.missionId === 8
+            this.missionId !== 1
               ? 'Ħajt tas-Sejjieħ\n20🪨'
               : 'Temple\n10🪨/step',
           color: 0x15803d,
           onSelect: () => {
-            if (this.missionId === 2 || this.missionId === 7 || this.missionId === 8) {
+            if (this.missionId !== 1) {
               this.tryBuildStructure('rubble_wall');
             } else {
               const temple = this.buildings.find((b) => b.kind === 'megalith_temple');
@@ -804,7 +1119,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    if (building.progress < 100) {
+    if (building.progress < 100 || building.hp < building.maxHp) {
       this.orderSelectedToBuilding(building);
     }
   }
@@ -1118,7 +1433,7 @@ export class BattleScene extends Phaser.Scene {
     SaveManager.saveActiveMission(this.createSnapshot());
   }
 
-  private tryTrainUnit(kind: Exclude<UnitKind, 'raider'>): void {
+  private tryTrainUnit(kind: Exclude<UnitKind, 'raider' | 'convoy'>): void {
     const cost = UNIT_COSTS[kind];
     if (!this.economy.spend(cost)) {
       FeedbackManager.play('locked');
@@ -1126,26 +1441,8 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    const campTile =
-      this.missionId === 2
-        ? MISSION2_CITADEL_TILE
-        : this.missionId === 6
-          ? MISSION6_CAMP_TILE
-          : this.missionId === 7
-            ? MISSION7_CAMP_TILE
-            : this.missionId === 8
-              ? MISSION8_CAMP_TILE
-              : MISSION1_CAMP_TILE;
-    const luzzuTile =
-      this.missionId === 2
-        ? MISSION2_LUZZU_SPAWN_TILE
-        : this.missionId === 6
-          ? MISSION6_LUZZU_SPAWN_TILE
-          : this.missionId === 7
-            ? MISSION7_LUZZU_SPAWN_TILE
-            : this.missionId === 8
-              ? MISSION8_LUZZU_SPAWN_TILE
-              : MISSION1_LUZZU_SPAWN_TILE;
+    const campTile = this.getMissionCampTile();
+    const luzzuTile = this.getMissionLuzzuTile();
     const spawnTile =
       kind === 'luzzu'
         ? luzzuTile
@@ -1421,8 +1718,10 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  public update(_time: number, delta: number): void {
+  public update(time: number, delta: number): void {
     if (this.allTasksCompleted) return;
+
+    this.renderAnimatedSeafoam(time);
 
     if (this.bannerTimerMs > 0) {
       this.bannerTimerMs -= delta;
@@ -1467,30 +1766,65 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // Mid-mission Choice Moment (pauses briefly while player decides)
-    const choiceTriggerTime = this.missionId === 6 ? 20 : 28;
-    if (!this.choiceShown && this.elapsedSeconds >= choiceTriggerTime) {
+    const choiceTriggerTime = this.missionId === 5 ? 18 : this.missionId === 6 ? 20 : 28;
+    if (
+      this.missionId !== SKIRMISH_MISSION_ID &&
+      !this.choiceShown &&
+      this.elapsedSeconds >= choiceTriggerTime
+    ) {
       this.triggerChoiceMoment();
     }
 
-    // Mission 2 Roman coastal landings (both modes) & Mission 1 Commander raiders (Mission 6 is peaceful rescue)
-    if (this.missionId === 2 || (this.missionId === 1 && this.difficulty === 'commander')) {
+    // Coastal raider waves (Missions 2, 3, 4, Mission 1 Commander, and Skirmish Balanced/Siege)
+    const skirmishRaiders =
+      this.missionId === SKIRMISH_MISSION_ID && this.skirmishPace !== 'peaceful';
+    if (
+      this.missionId === 2 ||
+      this.missionId === 3 ||
+      this.missionId === 4 ||
+      skirmishRaiders ||
+      (this.missionId === 1 && this.difficulty === 'commander')
+    ) {
       const raiderInterval =
-        this.missionId === 2
-          ? this.difficulty === 'commander'
-            ? 18_000
-            : 26_000
-          : this.grandMaster
-            ? 22_000
-            : 32_000;
+        this.missionId === SKIRMISH_MISSION_ID
+          ? this.skirmishPace === 'siege'
+            ? 14_000
+            : 24_000
+          : this.missionId === 3
+            ? this.difficulty === 'commander'
+              ? 16_000
+              : 24_000
+            : this.missionId === 4
+              ? this.difficulty === 'commander'
+                ? 18_000
+                : 26_000
+              : this.missionId === 2
+                ? this.difficulty === 'commander'
+                  ? 18_000
+                  : 26_000
+                : this.grandMaster
+                  ? 22_000
+                  : 32_000;
       this.raiderSpawnTimerMs += simDelta;
       if (this.raiderSpawnTimerMs >= raiderInterval) {
         this.raiderSpawnTimerMs = 0;
-        const spawn = this.missionId === 2 ? { tx: 18, ty: 11 } : { tx: 19, ty: 6 };
+        const spawn =
+          this.missionId === 3
+            ? { tx: 18, ty: 5 }
+            : this.missionId === 4
+              ? { tx: 20, ty: 6 }
+              : this.missionId === SKIRMISH_MISSION_ID
+                ? { tx: 19, ty: 7 }
+                : this.missionId === 2
+                  ? { tx: 18, ty: 11 }
+                  : { tx: 19, ty: 6 };
         const raider = this.spawnUnit(`raider_${Date.now()}`, 'raider', spawn.tx, spawn.ty, 60);
         const targetBld = this.buildings.find((b) =>
-          this.missionId === 2
+          this.missionId === 2 || this.missionId === 3
             ? b.kind === 'melite_citadel'
-            : b.kind === 'megalith_temple',
+            : this.missionId === 4 || this.missionId === SKIRMISH_MISSION_ID
+              ? b.kind === 'camp'
+              : b.kind === 'megalith_temple',
         );
         if (targetBld) {
           raider.path = this.pathfinder.findPath(
@@ -1516,6 +1850,72 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    // Mission 3: Luzzu supply boats near Fort St. Elmo repair & resupply the fort
+    if (this.missionId === 3) {
+      this.convoyTimerMs += simDelta;
+      if (this.convoyTimerMs >= 2000) {
+        this.convoyTimerMs = 0;
+        const stElmo = this.buildings.find((b) => b.id === 'st_elmo_1' || b.kind === 'melite_citadel');
+        if (stElmo && stElmo.hp < stElmo.maxHp) {
+          const nearbyLuzzu = this.units.find(
+            (u) =>
+              u.kind === 'luzzu' &&
+              Phaser.Math.Distance.Between(u.sprite.x, u.sprite.y, stElmo.sprite.x, stElmo.sprite.y) <=
+                160,
+          );
+          if (nearbyLuzzu) {
+            stElmo.hp = Math.min(stElmo.maxHp, stElmo.hp + 8);
+            this.spawnFloatingText(stElmo.sprite.x, stElmo.sprite.y - 24, '+8 🔧 Luzzu Supply', '#4ade80');
+          }
+        }
+      }
+    }
+
+    // Mission 5: Operation Pedestal — SS Ohio convoy escort & Luzzu hull repairs
+    if (this.missionId === 5 && !this.templeMilestoneShown) {
+      const ohio = this.units.find((u) => u.kind === 'convoy');
+      if (ohio) {
+        this.convoyTimerMs += simDelta;
+        if (this.convoyTimerMs >= 2000) {
+          this.convoyTimerMs = 0;
+          const escortLuzzu = this.units.find(
+            (u) =>
+              u.kind === 'luzzu' &&
+              Phaser.Math.Distance.Between(u.sprite.x, u.sprite.y, ohio.sprite.x, ohio.sprite.y) <=
+                115,
+          );
+          if (escortLuzzu && ohio.hp < ohio.maxHp) {
+            ohio.hp = Math.min(ohio.maxHp, ohio.hp + 10);
+            this.spawnFloatingText(ohio.sprite.x, ohio.sprite.y - 24, '+10 🔧 Luzzu Escort', '#4ade80');
+          }
+          // Every ~8s (every 4th tick), coastal/air bombardment hits SS Ohio (reduced by active Torri)
+          if (Math.floor(this.elapsedSeconds) % 8 <= 1 && this.elapsedSeconds > 6) {
+            const torrisDone = this.buildings.filter(
+              (b) => b.kind === 'torri' && b.progress >= 100,
+            ).length;
+            const rawDmg = this.difficulty === 'explorer' ? 10 : 16;
+            const strikeDmg = Math.max(4, rawDmg - torrisDone * 3);
+            const floorHp = this.difficulty === 'explorer' ? 54 : 36;
+            ohio.hp = Math.max(floorHp, ohio.hp - strikeDmg);
+            ohio.sprite.setTint(0xff8888);
+            this.time.delayedCall(120, () => {
+              if (ohio.sprite && ohio.sprite.active) ohio.sprite.clearTint();
+            });
+            this.spawnFloatingText(ohio.sprite.x, ohio.sprite.y - 18, `-${strikeDmg} 💥`, '#f87171');
+          }
+        }
+
+        const goalWorld = this.tileToWorld(MISSION5_OHIO_GOAL_TILE.tx, MISSION5_OHIO_GOAL_TILE.ty);
+        if (
+          Phaser.Math.Distance.Between(ohio.sprite.x, ohio.sprite.y, goalWorld.x, goalWorld.y) <=
+            36 ||
+          ohio.path.length === 0
+        ) {
+          this.triggerVictory();
+        }
+      }
+    }
+
     // Torri watchtower beacon fire
     this.torriAttackTimerMs += simDelta;
     if (this.torriAttackTimerMs >= 1400) {
@@ -1530,12 +1930,12 @@ export class BattleScene extends Phaser.Scene {
               190,
         );
         if (target) {
-          this.damageUnit(target, 12, '🔥');
+          this.fireTorriProjectile(torri, target);
         }
       }
     }
 
-    // Mission 2 truce timer victory check
+    // Mission 2 & Mission 3 siege timer victory checks
     if (this.missionId === 2 && !this.templeMilestoneShown) {
       const truceTarget =
         this.difficulty === 'commander'
@@ -1544,9 +1944,25 @@ export class BattleScene extends Phaser.Scene {
       if (this.elapsedSeconds >= truceTarget) {
         this.triggerVictory();
       }
+    } else if (this.missionId === 3 && !this.templeMilestoneShown) {
+      const siegeTarget =
+        this.difficulty === 'commander'
+          ? MISSION3_SIEGE_SECONDS_COMMANDER
+          : MISSION3_SIEGE_SECONDS_EXPLORER;
+      if (this.elapsedSeconds >= siegeTarget) {
+        this.triggerVictory();
+      }
+    } else if (this.missionId === 4 && !this.templeMilestoneShown) {
+      const completedTorris = this.buildings.filter(
+        (b) => b.kind === 'torri' && b.progress >= 100,
+      ).length;
+      const militiaCount = this.units.filter((u) => u.kind === 'militia').length;
+      if (completedTorris >= MISSION4_TORRI_GOAL && militiaCount >= 4) {
+        this.triggerVictory();
+      }
     }
 
-    // Mission 7 (Arab-Era Farming) & Mission 8 (Founding Valletta) victory checks
+    // Mission 7 (Arab-Era Farming), Mission 8 (Founding Valletta), & Skirmish victory checks
     if (this.missionId === 7 && !this.templeMilestoneShown) {
       const wallsCount = this.buildings.filter((b) => b.kind === 'rubble_wall').length;
       if (
@@ -1555,7 +1971,10 @@ export class BattleScene extends Phaser.Scene {
       ) {
         this.triggerVictory();
       }
-    } else if (this.missionId === 8 && !this.templeMilestoneShown) {
+    } else if (
+      (this.missionId === 8 || this.missionId === SKIRMISH_MISSION_ID) &&
+      !this.templeMilestoneShown
+    ) {
       const wallsCount = this.buildings.filter((b) => b.kind === 'rubble_wall').length;
       const torriCount = this.buildings.filter((b) => b.kind === 'torri').length;
       const hasBakery = this.buildings.some((b) => b.kind === 'pastizzerija');
@@ -1569,6 +1988,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.updateUnits(simDelta);
+    this.drawHealthBars();
     this.emitHudState();
   }
 
@@ -1612,7 +2032,7 @@ export class BattleScene extends Phaser.Scene {
             ) <= 56,
         );
         if (nearWall) speedMult *= 0.5;
-      } else if (auraActive) {
+      } else if (auraActive && unit.kind !== 'convoy') {
         const nearBakery = bakeries.some(
           (b) =>
             Phaser.Math.Distance.Between(
@@ -1646,6 +2066,7 @@ export class BattleScene extends Phaser.Scene {
               const uty = Math.floor(unit.sprite.y / TILE_SIZE);
               const onPlateau = this.grid[uty]?.[utx] === 'plateau';
               const dmg = onPlateau ? 24 : 18;
+              this.lungeSprite(unit.sprite, nearestRaider.sprite.x, nearestRaider.sprite.y);
               this.damageUnit(nearestRaider, dmg, '⚔️');
             }
             continue;
@@ -1712,12 +2133,30 @@ export class BattleScene extends Phaser.Scene {
         const dy = targetPos.y - unit.sprite.y;
         const dist = Math.hypot(dx, dy);
         const luzzuBaseSpeed = this.doctrine === 'sea_wolves' ? 155 : 115;
-        const step = ((unit.kind === 'luzzu' ? luzzuBaseSpeed : 95) * speedMult * delta) / 1000;
+        const baseSpeed =
+          unit.kind === 'luzzu' ? luzzuBaseSpeed : unit.kind === 'convoy' ? 12 : 95;
+        const step = (baseSpeed * speedMult * delta) / 1000;
+
+        if (Math.abs(dx) > 1) {
+          unit.sprite.setFlipX(dx < 0);
+        }
+        unit.sprite.setAngle(Math.sin(this.time.now * 0.018 + unit.sprite.x * 0.05) * 3.5);
+
+        if (unit.kind === 'luzzu' || unit.kind === 'convoy') {
+          this.wakeTimerMs += delta;
+          if (this.wakeTimerMs >= 380) {
+            this.wakeTimerMs = 0;
+            this.spawnWaterWake(unit.sprite.x, unit.sprite.y + 8);
+          }
+        }
 
         if (dist <= step) {
           unit.sprite.setPosition(targetPos.x, targetPos.y);
           unit.selectionRing.setPosition(targetPos.x, targetPos.y);
           unit.path.shift();
+          if (unit.path.length === 0) {
+            unit.sprite.setAngle(0);
+          }
           this.updateFogOfWar();
         } else {
           unit.sprite.x += (dx / dist) * step;
@@ -1725,6 +2164,8 @@ export class BattleScene extends Phaser.Scene {
           unit.selectionRing.setPosition(unit.sprite.x, unit.sprite.y);
         }
         continue;
+      } else if (unit.sprite.angle !== 0) {
+        unit.sprite.setAngle(0);
       }
 
       // Gathering at target node
@@ -1744,6 +2185,7 @@ export class BattleScene extends Phaser.Scene {
           unit.gatherTimerMs += delta * speedMult;
           if (unit.gatherTimerMs >= 1100) {
             unit.gatherTimerMs = 0;
+            this.lungeSprite(unit.sprite, node.sprite.x, node.sprite.y);
             const amount = 8;
             node.remaining = Math.max(0, node.remaining - amount);
             node.remainingLabel.setText(`${node.remaining}/${node.maxRemaining}`);
@@ -1774,8 +2216,10 @@ export class BattleScene extends Phaser.Scene {
               SaveManager.unlockCodexCard('st_pauls_shipwreck');
               this.spawnFloatingText(unit.sprite.x, unit.sprite.y - 18, 'Rescued! +15 🥐', '#4ade80');
               FeedbackManager.play('bell');
-              this.showBanner(`Survivor raft rescued! (${this.survivorsRescued}/${MISSION6_TOTAL_SURVIVORS})`);
-              if (this.survivorsRescued >= MISSION6_TOTAL_SURVIVORS) {
+              const totalSurvivors =
+                this.missionId === 5 ? MISSION5_TOTAL_SURVIVORS : MISSION6_TOTAL_SURVIVORS;
+              this.showBanner(`Survivor raft rescued! (${this.survivorsRescued}/${totalSurvivors})`);
+              if (this.missionId === 6 && this.survivorsRescued >= MISSION6_TOTAL_SURVIVORS) {
                 this.triggerVictory();
               }
             } else if (node.kind === 'fish_shoal') {
@@ -1793,11 +2237,12 @@ export class BattleScene extends Phaser.Scene {
         }
       }
 
-      // Constructing target building (Megalithic Temple or placed construction site)
+      // Constructing or repairing target building
       if (unit.targetBuildingId) {
         const b = this.buildings.find((bld) => bld.id === unit.targetBuildingId);
-        if (!b || b.progress >= 100) {
+        if (!b || (b.progress >= 100 && b.hp >= b.maxHp)) {
           unit.targetBuildingId = null;
+          this.autoChainBuilder(unit);
           continue;
         }
         const dist = Phaser.Math.Distance.Between(
@@ -1807,7 +2252,20 @@ export class BattleScene extends Phaser.Scene {
           b.sprite.y,
         );
         if (dist <= TILE_SIZE * 1.8) {
-          if (b.kind === 'megalith_temple') {
+          if (b.progress >= 100 && b.hp < b.maxHp) {
+            unit.gatherTimerMs += delta * speedMult;
+            if (unit.gatherTimerMs >= 650) {
+              unit.gatherTimerMs = 0;
+              b.hp = Math.min(b.maxHp, b.hp + 20);
+              this.lungeSprite(unit.sprite, b.sprite.x, b.sprite.y);
+              this.spawnFloatingText(b.sprite.x, b.sprite.y - 20, '+20 🔧', '#4ade80');
+              FeedbackManager.play('chisel');
+              if (b.hp >= b.maxHp) {
+                unit.targetBuildingId = null;
+                this.autoChainBuilder(unit);
+              }
+            }
+          } else if (b.kind === 'megalith_temple') {
             unit.gatherTimerMs += delta * speedMult;
             if (unit.gatherTimerMs >= 900) {
               unit.gatherTimerMs = 0;
@@ -1818,6 +2276,7 @@ export class BattleScene extends Phaser.Scene {
                 b.progress = Math.min(100, b.progress + 15);
                 b.sprite.setAlpha(0.5 + (b.progress / 100) * 0.5);
                 b.label?.setText(`${Math.round(b.progress)}%`);
+                this.lungeSprite(unit.sprite, b.sprite.x, b.sprite.y);
                 this.spawnFloatingText(b.sprite.x, b.sprite.y - 22, '+15% 🏛️', '#fde047');
                 FeedbackManager.play('chisel');
                 SaveManager.saveActiveMission(this.createSnapshot());
@@ -1836,11 +2295,13 @@ export class BattleScene extends Phaser.Scene {
               b.progress = Math.min(100, b.progress + 30);
               b.sprite.setAlpha(0.5 + (b.progress / 100) * 0.5);
               b.label?.setText(`${Math.round(b.progress)}%`);
+              this.lungeSprite(unit.sprite, b.sprite.x, b.sprite.y);
               this.spawnFloatingText(b.sprite.x, b.sprite.y - 22, '+30% 🔨', '#a7f3d0');
               FeedbackManager.play('chisel');
               if (b.progress >= 100) {
                 unit.targetBuildingId = null;
                 this.completeBuildingConstruction(b);
+                this.autoChainBuilder(unit);
               }
             }
           }
@@ -1908,8 +2369,150 @@ export class BattleScene extends Phaser.Scene {
     return best;
   }
 
+  private autoChainBuilder(unit: UnitEntity): void {
+    if (unit.kind !== 'builder') return;
+    const start = {
+      tx: Math.floor(unit.sprite.x / TILE_SIZE),
+      ty: Math.floor(unit.sprite.y / TILE_SIZE),
+    };
+
+    // 1. Repair nearby damaged structure within 5 tiles
+    const damaged = this.buildings.find(
+      (b) =>
+        b.progress >= 100 &&
+        b.hp < b.maxHp &&
+        Math.hypot(b.tx - start.tx, b.ty - start.ty) <= 5,
+    );
+    if (damaged) {
+      unit.path = this.pathfinder.findPath(start, { tx: damaged.tx, ty: damaged.ty }, 'land', true);
+      unit.targetBuildingId = damaged.id;
+      unit.targetNodeId = null;
+      return;
+    }
+
+    // 2. Construct nearest unfinished structure (excluding megalith_temple) within 6 tiles
+    const unfinished = this.buildings.find(
+      (b) =>
+        b.progress < 100 &&
+        b.kind !== 'megalith_temple' &&
+        Math.hypot(b.tx - start.tx, b.ty - start.ty) <= 6,
+    );
+    if (unfinished) {
+      unit.path = this.pathfinder.findPath(
+        start,
+        { tx: unfinished.tx, ty: unfinished.ty },
+        'land',
+        true,
+      );
+      unit.targetBuildingId = unfinished.id;
+      unit.targetNodeId = null;
+      return;
+    }
+
+    // 3. Resume gathering at nearest quarry within 6 tiles
+    const quarry = this.nodes.find(
+      (n) =>
+        n.kind === 'quarry' &&
+        n.remaining > 0 &&
+        Math.hypot(n.tx - start.tx, n.ty - start.ty) <= 6,
+    );
+    if (quarry) {
+      unit.path = this.pathfinder.findPath(start, { tx: quarry.tx, ty: quarry.ty }, 'land', true);
+      unit.targetNodeId = quarry.id;
+      unit.targetBuildingId = null;
+    }
+  }
+
+  private drawHealthBars(): void {
+    const g = this.hpBarGraphics;
+    g.clear();
+
+    const drawBar = (x: number, y: number, ratio: number, width = 32) => {
+      const clamped = Phaser.Math.Clamp(ratio, 0, 1);
+      const bx = x - width / 2;
+      g.fillStyle(0x0d2538, 0.85);
+      g.fillRect(bx - 1, y - 1, width + 2, 6);
+      const color = clamped > 0.55 ? 0x22c55e : clamped > 0.28 ? 0xfacc15 : 0xef4444;
+      g.fillStyle(color, 1);
+      g.fillRect(bx, y, Math.max(2, width * clamped), 4);
+    };
+
+    for (const u of this.units) {
+      if (u.hp <= 0) continue;
+      if (u.hp < u.maxHp || u.kind === 'convoy') {
+        drawBar(u.sprite.x, u.sprite.y - 28, u.hp / u.maxHp, u.kind === 'convoy' ? 46 : 30);
+      }
+    }
+
+    for (const b of this.buildings) {
+      if (b.hp < b.maxHp || (this.missionId === 3 && b.kind === 'melite_citadel')) {
+        drawBar(b.sprite.x, b.sprite.y - 34, b.hp / b.maxHp, 38);
+      }
+    }
+  }
+
+  private fireTorriProjectile(torri: BuildingEntity, target: UnitEntity): void {
+    const orb = this.add
+      .circle(torri.sprite.x, torri.sprite.y - 16, 5, 0xf97316, 1)
+      .setStrokeStyle(2, 0xfef08a)
+      .setDepth(145);
+
+    this.tweens.add({
+      targets: orb,
+      x: target.sprite.x,
+      y: target.sprite.y,
+      duration: 180,
+      ease: 'Quad.easeIn',
+      onComplete: () => {
+        orb.destroy();
+        if (target.hp > 0) {
+          this.damageUnit(target, 12, '🔥');
+        }
+      },
+    });
+  }
+
+  private lungeSprite(sprite: Phaser.GameObjects.Image, tx: number, ty: number): void {
+    const dx = tx - sprite.x;
+    const dy = ty - sprite.y;
+    const d = Math.hypot(dx, dy) || 1;
+    this.tweens.add({
+      targets: sprite,
+      scaleX: sprite.scaleX * 1.12,
+      scaleY: sprite.scaleY * 1.12,
+      duration: 75,
+      yoyo: true,
+    });
+    if (Math.abs(dx / d) > 0.2) {
+      sprite.setFlipX(dx < 0);
+    }
+  }
+
+  private spawnWaterWake(x: number, y: number): void {
+    const ring = this.add
+      .ellipse(x, y, 16, 8, 0xe0f2fe, 0.45)
+      .setDepth(12);
+    this.tweens.add({
+      targets: ring,
+      scaleX: 2.1,
+      scaleY: 1.8,
+      alpha: 0,
+      duration: 650,
+      onComplete: () => ring.destroy(),
+    });
+  }
+
   private damageUnit(unit: UnitEntity, dmg: number, icon: string): void {
     unit.hp = Math.max(0, unit.hp - dmg);
+    unit.sprite.setTint(0xff8888);
+    this.time.delayedCall(120, () => {
+      if (unit.sprite && unit.sprite.active) {
+        unit.sprite.clearTint();
+      }
+    });
+    if (unit.kind !== 'raider') {
+      this.cameras.main.shake(55, 0.002);
+    }
     this.spawnFloatingText(unit.sprite.x, unit.sprite.y - 18, `-${dmg} ${icon}`, '#f87171');
     FeedbackManager.play('chisel');
     if (unit.hp <= 0) {
@@ -1960,6 +2563,79 @@ export class BattleScene extends Phaser.Scene {
             this.economy.add('limestone', 35);
             this.paused = false;
             this.showBanner('Quarries reinforced! +35🪨');
+          },
+        },
+      });
+    } else if (this.missionId === 3) {
+      ModalOverlay.showChoiceModal({
+        title: 'Grand Harbour War Council (1565)',
+        prompt: 'Fort St. Elmo signals across the water for urgent nighttime aid!',
+        optionA: {
+          label: 'Send Luzzu supply boats with Pastizzi (+30🥐 & +15🪵)',
+          onChoose: () => {
+            this.economy.add('provisions', 30);
+            this.economy.add('timber', 15);
+            SaveManager.unlockCodexCard('knights_st_john');
+            this.paused = false;
+            this.showBanner('Harbour boats supplied! +30🥐 +15🪵');
+          },
+        },
+        optionB: {
+          label: 'Quarry limestone to reinforce Fort St. Elmo (+40🪨)',
+          onChoose: () => {
+            this.economy.add('limestone', 40);
+            const stElmo = this.buildings.find((b) => b.kind === 'melite_citadel');
+            if (stElmo) stElmo.hp = Math.min(stElmo.maxHp, stElmo.hp + 30);
+            this.paused = false;
+            this.showBanner('Fort St. Elmo reinforced! +40🪨');
+          },
+        },
+      });
+    } else if (this.missionId === 4) {
+      ModalOverlay.showChoiceModal({
+        title: 'National Congress Dispatch (1798)',
+        prompt: 'Neighboring villages offer volunteers for the countryside Battaglioni!',
+        optionA: {
+          label: 'Equip village Battaglioni (+30🥐 & +20🪵)',
+          onChoose: () => {
+            this.economy.add('provisions', 30);
+            this.economy.add('timber', 20);
+            SaveManager.unlockCodexCard('maltese_battaglioni');
+            this.paused = false;
+            this.showBanner('Village Battaglioni rallied! +30🥐 +20🪵');
+          },
+        },
+        optionB: {
+          label: 'Deliver cut stone for coastal Torri (+40🪨)',
+          onChoose: () => {
+            this.economy.add('limestone', 40);
+            this.paused = false;
+            this.showBanner('Torri stone delivered! +40🪨');
+          },
+        },
+      });
+    } else if (this.missionId === 5) {
+      ModalOverlay.showChoiceModal({
+        title: 'Santa Marija Convoy Signal (1942)',
+        prompt: 'Tugs and Luzzu crews are heading out to steady SS Ohio in the channel!',
+        optionA: {
+          label: 'Patch SS Ohio hull plates (+40 Hull HP & +20🪨)',
+          onChoose: () => {
+            const ohio = this.units.find((u) => u.kind === 'convoy');
+            if (ohio) ohio.hp = Math.min(ohio.maxHp, ohio.hp + 40);
+            this.economy.add('limestone', 20);
+            SaveManager.unlockCodexCard('operation_pedestal');
+            this.paused = false;
+            this.showBanner('SS Ohio hull reinforced! +40 HP +20🪨');
+          },
+        },
+        optionB: {
+          label: 'Stock harbour kitchens & timber (+30🥐 & +25🪵)',
+          onChoose: () => {
+            this.economy.add('provisions', 30);
+            this.economy.add('timber', 25);
+            this.paused = false;
+            this.showBanner('Harbour supplies ready! +30🥐 +25🪵');
           },
         },
       });
@@ -2055,16 +2731,43 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  private getActiveMissionMeta() {
+    if (this.missionId === SKIRMISH_MISSION_ID) {
+      return {
+        id: SKIRMISH_MISSION_ID,
+        title: 'Skirmish Island: Maltese Stronghold',
+        era: 'Custom Skirmish',
+        location: 'Mediterranean Outpost',
+        isFree: false,
+        mapPin: { xRatio: 0.5, yRatio: 0.5, island: 'malta' as const },
+        shortHook:
+          'Build 4 Ħajt tas-Sejjieħ, 2 Torri, and a Pastizzerija to establish your stronghold.',
+        starLabels: [
+          'Build 4 Ħajt tas-Sejjieħ, 2 Torri & 1 Pastizzerija',
+          'Gather 100 Globigerina Limestone',
+          'Train 4 Defenders or Luzzu without losing Pastizzerija',
+        ] as [string, string, string],
+        codexIds: ['hajt_tas_sejjieh', 'torri_watchtowers'],
+      };
+    }
+    return CAMPAIGN_MISSIONS.find((m) => m.id === this.missionId) ?? CAMPAIGN_MISSIONS[0];
+  }
+
   private openMissionInfoModal(): void {
-    const mission =
-      CAMPAIGN_MISSIONS.find((m) => m.id === this.missionId) ?? CAMPAIGN_MISSIONS[0];
+    const mission = this.getActiveMissionMeta();
     const wasPaused = this.paused;
     this.paused = true;
 
     const wallsCount = this.buildings.filter((b) => b.kind === 'rubble_wall').length;
-    const torriCount = this.buildings.filter((b) => b.kind === 'torri').length;
+    const torriCount = this.buildings.filter(
+      (b) => b.kind === 'torri' && b.progress >= 100,
+    ).length;
     const hasBakery = this.buildings.some((b) => b.kind === 'pastizzerija');
     const temple = this.buildings.find((b) => b.kind === 'megalith_temple');
+    const stElmo = this.buildings.find((b) => b.kind === 'melite_citadel');
+    const ohio = this.units.find((u) => u.kind === 'convoy');
+    const luzzuCount = this.units.filter((u) => u.kind === 'luzzu').length;
+    const militiaCount = this.units.filter((u) => u.kind === 'militia').length;
 
     let task1 = false;
     let task2 = false;
@@ -2074,6 +2777,18 @@ export class BattleScene extends Phaser.Scene {
       task1 = this.templeMilestoneShown;
       task2 = wallsCount >= 6;
       task3 = task1 && task2 && !this.economyBuildingLost;
+    } else if (this.missionId === 3) {
+      task1 = this.templeMilestoneShown;
+      task2 = stElmo ? stElmo.hp / stElmo.maxHp >= 0.5 : false;
+      task3 = luzzuCount >= 3;
+    } else if (this.missionId === 4) {
+      task1 = torriCount >= MISSION4_TORRI_GOAL && militiaCount >= 4;
+      task2 = torriCount >= MISSION4_TORRI_GOAL && this.elapsedSeconds <= 480;
+      task3 = militiaCount >= MISSION4_BATTAGLIONI_GOAL && !this.economyBuildingLost;
+    } else if (this.missionId === 5) {
+      task1 = this.templeMilestoneShown;
+      task2 = ohio ? ohio.hp / ohio.maxHp >= 0.6 : false;
+      task3 = this.survivorsRescued >= MISSION5_TOTAL_SURVIVORS;
     } else if (this.missionId === 6) {
       task1 = this.survivorsRescued >= MISSION6_TOTAL_SURVIVORS;
       task2 = hasBakery;
@@ -2082,13 +2797,17 @@ export class BattleScene extends Phaser.Scene {
       task1 = this.economy.getResources().provisions >= 120;
       task2 = wallsCount >= MISSION7_WALLS_GOAL;
       task3 = task1 && task2 && hasBakery;
-    } else if (this.missionId === 8) {
+    } else if (this.missionId === 8 || this.missionId === SKIRMISH_MISSION_ID) {
+      const totalTorri = this.buildings.filter((b) => b.kind === 'torri').length;
       task1 =
         wallsCount >= MISSION8_WALLS_GOAL &&
-        torriCount >= MISSION8_TORRI_GOAL &&
+        totalTorri >= MISSION8_TORRI_GOAL &&
         hasBakery;
       task2 = this.stats.limestoneGathered >= 100;
-      task3 = task1 && task2 && this.elapsedSeconds <= 480;
+      task3 =
+        this.missionId === SKIRMISH_MISSION_ID
+          ? militiaCount + luzzuCount >= 4 && !this.economyBuildingLost
+          : task1 && task2 && this.elapsedSeconds <= 480;
     } else {
       task1 = (temple?.progress ?? 0) >= 100;
       task2 = this.economy.getPastizziBaked() >= PASTIZZI_TARGET_BATCHES;
@@ -2108,55 +2827,86 @@ export class BattleScene extends Phaser.Scene {
     const star1 = true;
     const wallsCount = this.buildings.filter((b) => b.kind === 'rubble_wall').length;
     const hasBakery = this.buildings.some((b) => b.kind === 'pastizzerija');
+    const stElmo = this.buildings.find((b) => b.kind === 'melite_citadel');
+    const ohio = this.units.find((u) => u.kind === 'convoy');
+    const luzzuCount = this.units.filter((u) => u.kind === 'luzzu').length;
+    const militiaCount = this.units.filter((u) => u.kind === 'militia').length;
+
     const star2 =
       this.missionId === 2
         ? wallsCount >= 6
-        : this.missionId === 6
-          ? hasBakery
-          : this.missionId === 7
-            ? wallsCount >= MISSION7_WALLS_GOAL
-            : this.missionId === 8
-              ? this.stats.limestoneGathered >= 100
-              : this.economy.getPastizziBaked() >= PASTIZZI_TARGET_BATCHES;
+        : this.missionId === 3
+          ? stElmo
+            ? stElmo.hp / stElmo.maxHp >= 0.5
+            : false
+          : this.missionId === 4
+            ? this.elapsedSeconds <= 480
+            : this.missionId === 5
+              ? ohio
+                ? ohio.hp / ohio.maxHp >= 0.6
+                : false
+              : this.missionId === 6
+                ? hasBakery
+                : this.missionId === 7
+                  ? wallsCount >= MISSION7_WALLS_GOAL
+                  : this.missionId === 8 || this.missionId === SKIRMISH_MISSION_ID
+                    ? this.stats.limestoneGathered >= 100
+                    : this.economy.getPastizziBaked() >= PASTIZZI_TARGET_BATCHES;
     const star3 =
       this.missionId === 2
         ? star1 && star2 && !this.economyBuildingLost
-        : this.missionId === 6
-          ? star1 && star2 && this.elapsedSeconds <= 360
-          : this.missionId === 7
-            ? star1 && star2 && hasBakery
-            : this.missionId === 8
-              ? star1 && star2 && this.elapsedSeconds <= 480
-              : star1 && star2 && this.elapsedSeconds <= timeLimit && !this.luzzuDamaged;
+        : this.missionId === 3
+          ? star1 && luzzuCount >= 3
+          : this.missionId === 4
+            ? star1 && militiaCount >= MISSION4_BATTAGLIONI_GOAL && !this.economyBuildingLost
+            : this.missionId === 5
+              ? star1 && this.survivorsRescued >= MISSION5_TOTAL_SURVIVORS
+              : this.missionId === 6
+                ? star1 && star2 && this.elapsedSeconds <= 360
+                : this.missionId === 7
+                  ? star1 && star2 && hasBakery
+                  : this.missionId === 8
+                    ? star1 && star2 && this.elapsedSeconds <= 480
+                    : this.missionId === SKIRMISH_MISSION_ID
+                      ? star1 && militiaCount + luzzuCount >= 4 && !this.economyBuildingLost
+                      : star1 && star2 && this.elapsedSeconds <= timeLimit && !this.luzzuDamaged;
     const stars = (star1 ? 1 : 0) + (star2 ? 1 : 0) + (star3 ? 1 : 0);
 
     SaveManager.unlockBadge('first_temple');
     if (this.missionId === 1 && star2) SaveManager.unlockBadge('master_baker');
     if (this.grandMaster && stars === 3) SaveManager.unlockBadge('grand_master');
 
-    SaveManager.recordMissionStars(this.missionId, stars);
-    if (stars === 3) {
+    if (this.missionId !== SKIRMISH_MISSION_ID) {
+      SaveManager.recordMissionStars(this.missionId, stars);
+    }
+    if (stars === 3 || this.missionId === SKIRMISH_MISSION_ID) {
       this.allTasksCompleted = true;
       SaveManager.clearActiveMission();
     }
 
     const grade = stars === 3 ? '🥇 Gold Mason' : stars === 2 ? '🥈 Silver Mason' : '🥉 Bronze Mason';
     const tip =
-      this.missionId === 6
-        ? !hasBakery
-          ? 'Tip: Build a Pastizzerija hospitality shelter on shore to earn Star 2!'
-          : 'Wonderful hospitality! Every traveler in St. Paul’s Bay is safe.'
-        : this.missionId === 2
-          ? wallsCount < 6
-            ? 'Tip: Build 6 Ħajt tas-Sejjieħ walls to slow Roman raiders and earn Star 2!'
-            : 'Great defense! Position Guards on Melite’s plateau for +35% attack power.'
-          : this.economy.getPastizziBaked() < PASTIZZI_TARGET_BATCHES
-            ? 'Tip: Build a Pastizzerija early and tap 🥐 Bake to hit 8 batches & boost speed!'
-            : this.stats.structuresBuilt < 2
-              ? 'Tip: Place Ħajt tas-Sejjieħ walls to protect your builders in Commander Mode.'
-              : 'Great pacing! Try Grand Master Challenge from the Briefing screen.';
+      this.missionId === 3
+        ? 'Tip: Train 3 Luzzu boats and station one near Fort St. Elmo to repair its stone walls!'
+        : this.missionId === 4
+          ? 'Tip: Train 6 Battaglioni at your camp and light 3 coastal Torri beacons quickly!'
+          : this.missionId === 5
+            ? 'Tip: Sail your Luzzu alongside SS Ohio to repair its hull and rescue both rafts!'
+            : this.missionId === 6
+              ? !hasBakery
+                ? 'Tip: Build a Pastizzerija hospitality shelter on shore to earn Star 2!'
+                : 'Wonderful hospitality! Every traveler in St. Paul’s Bay is safe.'
+              : this.missionId === 2
+                ? wallsCount < 6
+                  ? 'Tip: Build 6 Ħajt tas-Sejjieħ walls to slow Roman raiders and earn Star 2!'
+                  : 'Great defense! Position Guards on Melite’s plateau for +35% attack power.'
+                : this.economy.getPastizziBaked() < PASTIZZI_TARGET_BATCHES
+                  ? 'Tip: Build a Pastizzerija early and tap 🥐 Bake to hit 8 batches & boost speed!'
+                  : this.stats.structuresBuilt < 2
+                    ? 'Tip: Place Ħajt tas-Sejjieħ walls to protect your builders in Commander Mode.'
+                    : 'Great pacing! Try Grand Master Challenge from the Briefing screen.';
 
-    const mission = CAMPAIGN_MISSIONS.find((m) => m.id === this.missionId) ?? CAMPAIGN_MISSIONS[0];
+    const mission = this.getActiveMissionMeta();
     const newlyUnlocked = mission.codexIds
       .filter((id) => SaveManager.unlockCodexCard(id))
       .map((id) => HERITAGE_CODEX.find((c) => c.id === id)!)
@@ -2269,11 +3019,22 @@ export class BattleScene extends Phaser.Scene {
 
     const wallsBuilt = this.buildings.filter((b) => b.kind === 'rubble_wall').length;
     const torriBuilt = this.buildings.filter((b) => b.kind === 'torri').length;
+    const completedTorriBuilt = this.buildings.filter(
+      (b) => b.kind === 'torri' && b.progress >= 100,
+    ).length;
     const hasShelter = this.buildings.some((b) => b.kind === 'pastizzerija');
+    const stElmo = this.buildings.find((b) => b.kind === 'melite_citadel');
+    const ohio = this.units.find((u) => u.kind === 'convoy');
+    const militiaCount = this.units.filter((u) => u.kind === 'militia').length;
+    const luzzuCount = this.units.filter((u) => u.kind === 'luzzu').length;
     const truceTarget =
-      this.difficulty === 'commander'
-        ? MISSION2_TRUCE_SECONDS_COMMANDER
-        : MISSION2_TRUCE_SECONDS_EXPLORER;
+      this.missionId === 3
+        ? this.difficulty === 'commander'
+          ? MISSION3_SIEGE_SECONDS_COMMANDER
+          : MISSION3_SIEGE_SECONDS_EXPLORER
+        : this.difficulty === 'commander'
+          ? MISSION2_TRUCE_SECONDS_COMMANDER
+          : MISSION2_TRUCE_SECONDS_EXPLORER;
 
     this.game.events.emit('hud:update', {
       missionId: this.missionId,
@@ -2282,10 +3043,14 @@ export class BattleScene extends Phaser.Scene {
       pastizziBaked: this.economy.getPastizziBaked(),
       bakeCooldownSec: Math.ceil(this.bakeCooldownMs / 1000),
       wallsBuilt,
-      torriBuilt,
+      torriBuilt: this.missionId === 4 ? completedTorriBuilt : torriBuilt,
       truceRemainingSeconds: Math.max(0, truceTarget - this.elapsedSeconds),
       survivorsRescued: this.survivorsRescued,
       hasShelter,
+      stElmoHpPct: stElmo ? Math.round((stElmo.hp / stElmo.maxHp) * 100) : 100,
+      ohioHpPct: ohio ? Math.round((ohio.hp / ohio.maxHp) * 100) : 100,
+      militiaCount,
+      luzzuCount,
       auraActive: this.economy.isPastizziAuraActive(),
       difficulty: this.difficulty,
       elapsedSeconds: this.elapsedSeconds,

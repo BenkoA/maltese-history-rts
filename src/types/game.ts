@@ -6,7 +6,7 @@ export type DifficultyMode = 'explorer' | 'commander';
 
 export type TileKind = 'grass' | 'sand' | 'cliff' | 'water' | 'temple_pad' | 'plateau';
 
-export type UnitKind = 'builder' | 'luzzu' | 'militia' | 'raider';
+export type UnitKind = 'builder' | 'luzzu' | 'militia' | 'raider' | 'convoy';
 
 export type BuildingKind =
   | 'camp'
@@ -48,6 +48,9 @@ export interface MissionMetadata {
   isFree: boolean;
   mapPin: { xRatio: number; yRatio: number; island: 'malta' | 'gozo' | 'comino' };
   shortHook: string;
+  guideName?: string;
+  guideGreeting?: string;
+  guidePortrait?: string;
   starLabels: [string, string, string];
   codexIds: string[];
 }

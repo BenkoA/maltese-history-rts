@@ -23,7 +23,7 @@ export const BUILDING_COSTS: Record<BuildingKind, ResourceCost> = {
   melite_citadel: { limestone: 0, provisions: 0, timber: 0 },
 };
 
-export const UNIT_COSTS: Record<Exclude<UnitKind, 'raider'>, ResourceCost> = {
+export const UNIT_COSTS: Record<Exclude<UnitKind, 'raider' | 'convoy'>, ResourceCost> = {
   builder: { limestone: 0, provisions: 35, timber: 10 },
   luzzu: { limestone: 0, provisions: 20, timber: 45 },
   militia: { limestone: 15, provisions: 40, timber: 15 },
@@ -40,7 +40,8 @@ export const FRAME_KEYS = {
   builder: 'maltese_builder_01',
   luzzu: 'luzzu_boat_01',
   militia: 'knight_hospitaller_01',
-  raider: 'units/raider',
+  raider: 'roman_legionary_01',
+  convoy: 'ss_ohio_tanker_01',
   quarry: 'limestone_quarry_01',
   olive_tree: 'olive_grove_01',
   fish_shoal: 'nodes/fish_shoal',
@@ -52,3 +53,65 @@ export const FRAME_KEYS = {
   megalith_temple: 'megalith_temple_01',
   melite_citadel: 'mdina_gate_01',
 } as const;
+
+export interface MissionSpriteTheme {
+  militiaFrame: string;
+  raiderFrame: string;
+  citadelFrame: string;
+  navalPropFrame?: string;
+}
+
+export function getMissionSpriteTheme(missionId: number, eraOverride?: number): MissionSpriteTheme {
+  const effectiveId = eraOverride ?? missionId;
+  switch (effectiveId) {
+    case 2:
+      return {
+        militiaFrame: 'carthaginian_defender_01',
+        raiderFrame: 'roman_legionary_01',
+        citadelFrame: 'mdina_gate_01',
+        navalPropFrame: 'roman_quinquereme_01',
+      };
+    case 3:
+      return {
+        militiaFrame: 'maltese_militia_1565_01',
+        raiderFrame: 'ottoman_janissary_01',
+        citadelFrame: 'fort_st_elmo_01',
+        navalPropFrame: 'ottoman_galley_01',
+      };
+    case 8:
+      return {
+        militiaFrame: 'knight_hospitaller_01',
+        raiderFrame: 'ottoman_janissary_01',
+        citadelFrame: 'valletta_bastion_01',
+      };
+    case 4:
+      return {
+        militiaFrame: 'maltese_insurgent_1798_01',
+        raiderFrame: 'french_grenadier_1798_01',
+        citadelFrame: 'mdina_gate_01',
+      };
+    case 5:
+      return {
+        militiaFrame: 'bren_gunner_1942_01',
+        raiderFrame: 'french_grenadier_1798_01',
+        citadelFrame: 'valletta_bastion_01',
+      };
+    default:
+      return {
+        militiaFrame: 'carthaginian_defender_01',
+        raiderFrame: 'roman_legionary_01',
+        citadelFrame: 'mdina_gate_01',
+      };
+  }
+}
+
+export const ATLAS_PORTRAIT_RECTS: Record<string, { x: number; y: number; w: number; h: number }> = {
+  maltese_builder_01: { x: 525, y: 2, w: 154, h: 256 },
+  carthaginian_defender_01: { x: 2, y: 2, w: 153, h: 256 },
+  luzzu_boat_01: { x: 518, y: 506, w: 256, h: 183 },
+  knight_hospitaller_01: { x: 339, y: 2, w: 184, h: 256 },
+  maltese_militia_1565_01: { x: 830, y: 2, w: 171, h: 256 },
+  maltese_insurgent_1798_01: { x: 681, y: 2, w: 147, h: 256 },
+  bren_gunner_1942_01: { x: 2, y: 506, w: 256, h: 207 },
+  ss_ohio_tanker_01: { x: 776, y: 506, w: 256, h: 170 },
+};

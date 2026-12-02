@@ -866,4 +866,180 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     expect(hudLabels.objective).toContain('Ħajt tas-Sejjieħ');
     expect(hudLabels.objective).not.toMatch(/Terraces|Bastions|Walls/i);
   });
+
+  test('Story Intro Cards, Era-specific sprites, and Smart Builder auto-chaining work seamlessly', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // Open Mission 2 briefing and verify illustrated Story Intro Card
+    await page.touchscreen.tap(844 * 0.56, 390 * 0.58);
+    const storyCard = page.getByTestId('story-intro-card');
+    await expect(storyCard).toBeVisible();
+    await expect(storyCard).toContainText('Defender Hannu');
+    await page.locator('#btn-start-mission').click();
+
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 2);
+    });
+
+    // Verify Mission 2 uses Carthaginian defender sprite frame & smart builder chains 2 blueprints
+    const setupInfo = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const guard = battle.units.find((u: any) => u.kind === 'militia');
+      const builder = battle.units.find((u: any) => u.kind === 'builder');
+      const b1 = battle.spawnBuilding('chain_wall_1', 'rubble_wall', 9, 4, 10);
+      const b2 = battle.spawnBuilding('chain_wall_2', 'rubble_wall', 10, 4, 10);
+      battle.selectOnlyUnit(builder.id);
+      battle.orderSelectedToBuilding(b1);
+      return {
+        guardFrame: guard?.sprite?.frame?.name,
+        hasWaveGraphics: Boolean(battle.waveFoamGraphics),
+        b1Id: b1.id,
+        b2Id: b2.id,
+      };
+    });
+
+    expect(setupInfo.guardFrame).toBe('carthaginian_defender_01');
+    expect(setupInfo.hasWaveGraphics).toBe(true);
+
+    // Wait for Builder to finish chain_wall_1 AND auto-chain to finish chain_wall_2 without extra taps!
+    await page.waitForFunction(
+      () => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const battle = game.scene.getScene('BattleScene');
+        const w1 = battle.buildings.find((b: any) => b.id === 'chain_wall_1');
+        const w2 = battle.buildings.find((b: any) => b.id === 'chain_wall_2');
+        return Boolean(w1 && w1.progress >= 100 && w2 && w2.progress >= 100);
+      },
+      null,
+      { timeout: 14_000 },
+    );
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('Unlocking full campaign enables Missions 3, 4, 5 (SS Ohio convoy) and Skirmish Island Mode', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // 1. Locked Skirmish button triggers Parent Gate -> Unlock full campaign with license key
+    await page.touchscreen.tap(844 - 86, 390 - 32);
+    await expect(page.getByTestId('parent-gate-modal')).toBeVisible();
+    const promptText = await page.getByTestId('parent-gate-prompt').innerText();
+    const match = promptText.match(/(\d+)\s*\+\s*(\d+)/);
+    const answer = Number(match![1]) + Number(match![2]);
+    await page.locator('#parent-gate-answer').fill(String(answer));
+    await page.locator('#parent-gate-verify').click();
+    await expect(page.getByTestId('unlock-checkout-modal')).toBeVisible();
+    await page.locator('#license-token-input').fill('MALTA-2026-HERO');
+    await page.locator('#btn-activate-token').click();
+    await expect(page.getByTestId('unlock-checkout-modal')).toHaveCount(0);
+
+    // 2. Tap unlocked Skirmish button -> choose 1798 era & Peaceful Sandbox -> Launch Skirmish (ID 99)
+    await page.touchscreen.tap(844 - 86, 390 - 32);
+    const skirmishModal = page.getByTestId('skirmish-setup-modal');
+    await expect(skirmishModal).toBeVisible();
+    await expect(skirmishModal).toContainText('Ħajt tas-Sejjieħ');
+    await page.locator('[data-era="4"]').dispatchEvent('click');
+    await page.locator('[data-pace="peaceful"]').dispatchEvent('click');
+    await page.locator('#btn-launch-skirmish').dispatchEvent('click');
+
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 99);
+    });
+
+    const skirmishState = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const guard = battle.units.find((u: any) => u.kind === 'militia');
+      return {
+        guardFrame: guard?.sprite?.frame?.name,
+        pace: battle.skirmishPace,
+      };
+    });
+    expect(skirmishState.guardFrame).toBe('maltese_insurgent_1798_01');
+    expect(skirmishState.pace).toBe('peaceful');
+
+    // 3. Verify Mission 3 (1565 Great Siege) & Mission 5 (1942 Operation Pedestal SS Ohio) launch cleanly
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').scene.start('BattleScene', { missionId: 3, resume: false });
+    });
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 3);
+    });
+    const m3Info = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const stElmo = battle.buildings.find((b: any) => b.id === 'st_elmo_1');
+      const guard = battle.units.find((u: any) => u.kind === 'militia');
+      return {
+        citadelFrame: stElmo?.sprite?.frame?.name,
+        guardFrame: guard?.sprite?.frame?.name,
+      };
+    });
+    expect(m3Info.citadelFrame).toBe('fort_st_elmo_01');
+    expect(m3Info.guardFrame).toBe('maltese_militia_1565_01');
+
+    // Switch to Mission 5 and verify SS Ohio tanker convoy moves toward Grand Harbour
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').scene.start('BattleScene', { missionId: 5, resume: false });
+    });
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 5);
+    });
+    const m5Info = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const hud = game.scene.getScene('HudScene');
+      const ohio = battle.units.find((u: any) => u.kind === 'convoy');
+      const guard = battle.units.find((u: any) => u.kind === 'militia');
+      return {
+        hasOhio: Boolean(ohio),
+        ohioFrame: ohio?.sprite?.frame?.name,
+        ohioPathLen: ohio?.path?.length ?? 0,
+        guardFrame: guard?.sprite?.frame?.name,
+        hudObjective: hud.objectiveText.text as string,
+      };
+    });
+    expect(m5Info.hasOhio).toBe(true);
+    expect(m5Info.ohioFrame).toBe('ss_ohio_tanker_01');
+    expect(m5Info.ohioPathLen).toBeGreaterThan(5);
+    expect(m5Info.guardFrame).toBe('bren_gunner_1942_01');
+    expect(m5Info.hudObjective).toContain('SS Ohio Hull:');
+
+    expect(consoleErrors).toEqual([]);
+  });
 });

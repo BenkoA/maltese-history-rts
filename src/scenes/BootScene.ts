@@ -57,6 +57,7 @@ export class BootScene extends Phaser.Scene {
     this.makeLuzzuTexture();
     this.makeMilitiaTexture();
     this.makeRaiderTexture();
+    this.makeConvoyTexture();
     this.makeQuarryTexture();
     this.makeOliveTreeTexture();
     this.makeFishShoalTexture();
@@ -132,6 +133,18 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(0xf43f5e, 1);
     g.fillTriangle(17, 9, 24, 2, 31, 9);
     g.generateTexture('tex_raider', 48, 48);
+    g.destroy();
+  }
+
+  private makeConvoyTexture(): void {
+    const g = this.add.graphics();
+    g.fillStyle(0x475569, 1);
+    g.fillRoundedRect(2, 16, 60, 26, 8);
+    g.fillStyle(0x94a3b8, 1);
+    g.fillRect(14, 10, 26, 10);
+    g.fillStyle(0xd64045, 1);
+    g.fillRect(24, 4, 6, 8);
+    g.generateTexture('tex_convoy', 64, 48);
     g.destroy();
   }
 

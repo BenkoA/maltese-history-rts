@@ -1,3 +1,4 @@
+import { ATLAS_PORTRAIT_RECTS } from '../config/gameConfig';
 import { HERITAGE_CODEX } from '../data/codex';
 import {
   getTodaysQuest,
@@ -370,6 +371,26 @@ export const ModalOverlay = {
     let selectedDoctrine: DoctrineId = 'master_masons';
     const hasPrestige = SaveManager.getMissionStars(mission.id) >= 3;
 
+    const portraitRect = mission.guidePortrait
+      ? ATLAS_PORTRAIT_RECTS[mission.guidePortrait]
+      : undefined;
+    const scale = portraitRect ? 56 / Math.max(portraitRect.w, portraitRect.h) : 1;
+    const portraitHtml = portraitRect
+      ? `<div style="width:56px;height:56px;flex-shrink:0;border-radius:12px;border:2px solid #e6b84c;background-color:#0d2233;background-image:url('/assets/malta_atlas.png');background-size:${Math.round(1808 * scale)}px ${Math.round(715 * scale)}px;background-position:-${Math.round(portraitRect.x * scale)}px -${Math.round(portraitRect.y * scale)}px;"></div>`
+      : '';
+
+    const storyCardHtml = mission.guideGreeting
+      ? `
+        <div class="malta-codex-card" data-testid="story-intro-card" style="display:flex;align-items:center;gap:10px;background:rgba(230,184,76,0.14);">
+          ${portraitHtml}
+          <div>
+            <h3 style="margin-bottom:2px;">🗣️ ${mission.guideName ?? 'Maltese Guide'}</h3>
+            <p style="margin:0;font-style:italic;color:#fff8e7;">“${mission.guideGreeting}”</p>
+          </div>
+        </div>
+      `
+      : '';
+
     const doctrinesHtml = isPlayable
       ? `
         <div class="malta-codex-card">
@@ -402,6 +423,7 @@ export const ModalOverlay = {
         <div class="malta-modal">
           <h2>${mission.title}</h2>
           <p style="color:#e6b84c;font-weight:700;margin-bottom:6px;">${mission.era} · ${mission.location}</p>
+          ${storyCardHtml}
           <p>${mission.shortHook}</p>
           <div class="malta-codex-card">
             <h3>Your Mission Tasks</h3>
@@ -414,7 +436,7 @@ export const ModalOverlay = {
               ? ''
               : '<p style="color:#a7f3d0;">Coming in Phase 2! Play Mission 1 now to raise the Megalithic Temple.</p>'
           }
-          <div class="malta-btn-row">
+          <div class="malta-btn-row" style="position:sticky;bottom:0;background:#102a40;padding-top:8px;z-index:2;">
             ${
               isPlayable
                 ? '<button class="malta-btn malta-btn-primary" id="btn-start-mission">Start Mission</button>'
@@ -544,6 +566,134 @@ export const ModalOverlay = {
     });
 
     document.getElementById('btn-continue-mission')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      this.close();
+    });
+  },
+
+  showSkirmishSetupModal(
+    onStart: (opts: {
+      era: number;
+      pace: 'peaceful' | 'balanced' | 'siege';
+      doctrine: DoctrineId;
+    }) => void,
+  ): void {
+    let selectedEra = 3;
+    let selectedPace: 'peaceful' | 'balanced' | 'siege' = 'balanced';
+    let selectedDoctrine: DoctrineId = 'master_masons';
+
+    const eras = [
+      { id: 2, label: '218 BC · Melite' },
+      { id: 3, label: '1565 · Great Siege' },
+      { id: 4, label: '1798 · Battaglioni' },
+      { id: 5, label: '1942 · Convoy Era' },
+    ];
+    const paces: Array<{ id: 'peaceful' | 'balanced' | 'siege'; label: string }> = [
+      { id: 'peaceful', label: '🕊️ Peaceful Sandbox' },
+      { id: 'balanced', label: '⚖️ Balanced Waves' },
+      { id: 'siege', label: '🔥 Siege Challenge' },
+    ];
+
+    const root = getModalRoot();
+    root.innerHTML = `
+      <div class="malta-backdrop" data-testid="skirmish-setup-modal">
+        <div class="malta-modal">
+          <h2>⚔️ Skirmish Island — Maltese Stronghold</h2>
+          <p>Build 4 Ħajt tas-Sejjieħ, 2 Torri, and 1 Pastizzerija in your favorite historical era!</p>
+          <div class="malta-codex-card">
+            <h3>1. Historical Era Sprites</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;" id="skirmish-era-picker">
+              ${eras
+                .map(
+                  (e) => `
+                <button type="button" class="malta-btn ${e.id === selectedEra ? 'malta-btn-primary' : 'malta-btn-secondary'}" data-era="${e.id}" style="min-height:40px;padding:6px 10px;font-size:0.84rem;">
+                  ${e.label}
+                </button>`,
+                )
+                .join('')}
+            </div>
+          </div>
+          <div class="malta-codex-card">
+            <h3>2. Island Pace</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;" id="skirmish-pace-picker">
+              ${paces
+                .map(
+                  (p) => `
+                <button type="button" class="malta-btn ${p.id === selectedPace ? 'malta-btn-primary' : 'malta-btn-secondary'}" data-pace="${p.id}" style="min-height:40px;padding:6px 10px;font-size:0.84rem;">
+                  ${p.label}
+                </button>`,
+                )
+                .join('')}
+            </div>
+          </div>
+          <div class="malta-codex-card">
+            <h3>3. Maltese Doctrine</h3>
+            <div style="display:flex;flex-direction:column;gap:6px;" id="skirmish-doctrine-picker">
+              ${MALTESE_DOCTRINES.map(
+                (d, i) => `
+                <button type="button" class="malta-btn ${i === 0 ? 'malta-btn-primary' : 'malta-btn-secondary'}" data-sk-doctrine="${d.id}" style="text-align:left;padding:8px 12px;min-height:40px;font-size:0.84rem;">
+                  <strong>${d.name}:</strong> ${d.bonusText}
+                </button>`,
+              ).join('')}
+            </div>
+          </div>
+          <div class="malta-btn-row" style="position:sticky;bottom:0;background:#102a40;padding-top:8px;z-index:2;">
+            <button class="malta-btn malta-btn-primary" id="btn-launch-skirmish">Launch Skirmish</button>
+            <button class="malta-btn malta-btn-secondary" id="btn-cancel-skirmish">Back to Map</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const eraPicker = document.getElementById('skirmish-era-picker');
+    eraPicker?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-era]');
+      if (!btn) return;
+      selectedEra = Number(btn.dataset.era);
+      eraPicker.querySelectorAll<HTMLButtonElement>('[data-era]').forEach((b) => {
+        b.className =
+          Number(b.dataset.era) === selectedEra
+            ? 'malta-btn malta-btn-primary'
+            : 'malta-btn malta-btn-secondary';
+      });
+      FeedbackManager.play('tap');
+    });
+
+    const pacePicker = document.getElementById('skirmish-pace-picker');
+    pacePicker?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-pace]');
+      if (!btn) return;
+      selectedPace = btn.dataset.pace as 'peaceful' | 'balanced' | 'siege';
+      pacePicker.querySelectorAll<HTMLButtonElement>('[data-pace]').forEach((b) => {
+        b.className =
+          b.dataset.pace === selectedPace
+            ? 'malta-btn malta-btn-primary'
+            : 'malta-btn malta-btn-secondary';
+      });
+      FeedbackManager.play('tap');
+    });
+
+    const docPicker = document.getElementById('skirmish-doctrine-picker');
+    docPicker?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-sk-doctrine]');
+      if (!btn) return;
+      selectedDoctrine = btn.dataset.skDoctrine as DoctrineId;
+      docPicker.querySelectorAll<HTMLButtonElement>('[data-sk-doctrine]').forEach((b) => {
+        b.className =
+          b.dataset.skDoctrine === selectedDoctrine
+            ? 'malta-btn malta-btn-primary'
+            : 'malta-btn malta-btn-secondary';
+      });
+      FeedbackManager.play('tap');
+    });
+
+    document.getElementById('btn-launch-skirmish')?.addEventListener('click', () => {
+      FeedbackManager.play('bell');
+      this.close();
+      onStart({ era: selectedEra, pace: selectedPace, doctrine: selectedDoctrine });
+    });
+
+    document.getElementById('btn-cancel-skirmish')?.addEventListener('click', () => {
       FeedbackManager.play('tap');
       this.close();
     });
