@@ -69,6 +69,18 @@ export const MALTESE_BADGES: BadgeDefinition[] = [
     description: 'Complete a mission in Grand Master Challenge mode.',
     icon: '👑',
   },
+  {
+    id: 'historian_scholar',
+    title: 'Master Historian',
+    description: 'Solve a Maltese Historical Relic Riddle after a mission.',
+    icon: '🧠',
+  },
+  {
+    id: 'water_keeper',
+    title: 'Keeper of Il-Bir',
+    description: 'Build a Bir cistern to store precious rainwater for Malta.',
+    icon: '💧',
+  },
 ];
 
 export const DAILY_QUEST_POOL: DailyQuestDefinition[] = [

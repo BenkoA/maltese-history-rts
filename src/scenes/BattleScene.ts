@@ -4,6 +4,7 @@ import {
   FRAME_KEYS,
   getMissionSpriteTheme,
   MIN_TOUCH_HITBOX,
+  MISSION_LANDMARKS,
   PASTIZZI_AURA_RADIUS,
   PASTIZZI_BAKE_COOLDOWN_MS,
   PASTIZZI_TARGET_BATCHES,
@@ -11,6 +12,7 @@ import {
   UNIT_COSTS,
 } from '../config/gameConfig';
 import { CAMPAIGN_MISSIONS, HERITAGE_CODEX } from '../data/codex';
+import { pickMalteseCallout } from '../data/malteseLanguage';
 import type { DoctrineId } from '../data/progression';
 import {
   createMission1Grid,
@@ -177,11 +179,14 @@ export class BattleScene extends Phaser.Scene {
   private pathGraphics!: Phaser.GameObjects.Graphics;
   private rallyGraphics!: Phaser.GameObjects.Graphics;
   private hpBarGraphics!: Phaser.GameObjects.Graphics;
+  private torriSignalGraphics!: Phaser.GameObjects.Graphics;
   private waveFoamGraphics!: Phaser.GameObjects.Graphics;
   private skirmishEra?: number;
   private skirmishPace?: 'peaceful' | 'balanced' | 'siege';
   private wakeTimerMs = 0;
   private convoyTimerMs = 0;
+  private birRefreshTimerMs = 0;
+  private calloutCounter = 0;
   private revealedTiles = new Set<string>();
   private statusBanner = '';
   private bannerTimerMs = 0;
@@ -283,11 +288,13 @@ export class BattleScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, worldWidth, worldHeight);
     this.renderTerrain();
+    this.renderMissionLandmarks();
 
-    // Path trails, rally line, HP bars & Fog of war overlay
+    // Path trails, rally line, Torri signal network, HP bars & Fog of war overlay
     this.waveFoamGraphics = this.add.graphics().setDepth(4);
     this.pathGraphics = this.add.graphics().setDepth(28);
     this.rallyGraphics = this.add.graphics().setDepth(29);
+    this.torriSignalGraphics = this.add.graphics().setDepth(32);
     this.hpBarGraphics = this.add.graphics().setDepth(42);
     this.fogGraphics = this.add.graphics().setDepth(90);
 
@@ -352,7 +359,7 @@ export class BattleScene extends Phaser.Scene {
     const focusTile = this.getMissionCampTile();
     const campPos = this.tileToWorld(focusTile.tx + 2, focusTile.ty);
     this.cameras.main.centerOn(campPos.x, campPos.y);
-    FeedbackManager.startAmbientMusic('battle');
+    FeedbackManager.startAmbientMusic('battle', this.skirmishEra ?? this.missionId);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off('hud:action', this.handleHudAction, this);
@@ -407,6 +414,57 @@ export class BattleScene extends Phaser.Scene {
         g.lineStyle(1, 0x000000, 0.05);
         g.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
       }
+    }
+  }
+
+  private renderMissionLandmarks(): void {
+    const deco = this.add.graphics().setDepth(16);
+
+    // Mission 1 (3600 BC): Prehistoric stone sphere rollers (rombli) along the megalith path
+    if (this.missionId === 1) {
+      for (const pt of [
+        { tx: 8, ty: 6 },
+        { tx: 10, ty: 6 },
+        { tx: 12, ty: 5.5 },
+      ]) {
+        const cx = pt.tx * TILE_SIZE + 24;
+        const cy = pt.ty * TILE_SIZE + 24;
+        deco.fillStyle(0xfef3c7, 0.85);
+        deco.fillCircle(cx - 7, cy, 4);
+        deco.fillCircle(cx + 7, cy + 3, 4);
+        deco.lineStyle(1, 0x92671d, 0.8);
+        deco.strokeCircle(cx - 7, cy, 4);
+        deco.strokeCircle(cx + 7, cy + 3, 4);
+      }
+    }
+
+    // Mission 3 (1565 AD): Famous Floating Iron Chain across Grand Harbour mouth
+    if (this.missionId === 3) {
+      const yChain = 8 * TILE_SIZE + 14;
+      const xStart = 9 * TILE_SIZE + 4;
+      const xEnd = 12 * TILE_SIZE - 4;
+      deco.lineStyle(4, 0x334155, 0.95);
+      deco.lineBetween(xStart, yChain, xEnd, yChain);
+      for (let x = xStart + 14; x < xEnd; x += 24) {
+        deco.fillStyle(0x92400e, 1);
+        deco.fillRoundedRect(x - 6, yChain - 4, 12, 8, 2);
+        deco.fillStyle(0xe2e8f0, 0.9);
+        deco.fillCircle(x, yChain, 2.5);
+      }
+    }
+
+    const landmarks = MISSION_LANDMARKS[this.missionId] ?? [];
+    for (const lm of landmarks) {
+      this.add
+        .text(lm.tx * TILE_SIZE + 24, lm.ty * TILE_SIZE + 12, lm.label, {
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#fef3c7',
+          backgroundColor: 'rgba(16, 42, 64, 0.72)',
+          padding: { x: 5, y: 2 },
+        })
+        .setOrigin(0.5)
+        .setDepth(17);
     }
   }
 
@@ -802,8 +860,15 @@ export class BattleScene extends Phaser.Scene {
   ): BuildingEntity {
     const pos = this.tileToWorld(tx, ty);
     const theme = getMissionSpriteTheme(this.missionId, this.skirmishEra);
-    const frameKey = kind === 'melite_citadel' ? theme.citadelFrame : FRAME_KEYS[kind];
-    const tex = resolveSpriteTexture(this, frameKey, `tex_${kind}`);
+    const frameKey =
+      kind === 'melite_citadel'
+        ? theme.citadelFrame
+        : kind === 'camp' && theme.campFrame
+          ? theme.campFrame
+          : FRAME_KEYS[kind];
+    const fallbackKey =
+      kind === 'camp' && theme.campFallback ? theme.campFallback : `tex_${kind}`;
+    const tex = resolveSpriteTexture(this, frameKey, fallbackKey);
     const size = kind === 'megalith_temple' || kind === 'melite_citadel' ? 64 : MIN_TOUCH_HITBOX;
     const sprite = this.add
       .image(pos.x, pos.y, tex.key, tex.frame)
@@ -876,7 +941,9 @@ export class BattleScene extends Phaser.Scene {
         : kind === 'raider'
           ? theme.raiderFrame
           : FRAME_KEYS[kind];
-    const tex = resolveSpriteTexture(this, frameKey, `tex_${kind}`);
+    const fallbackKey =
+      kind === 'raider' && theme.raiderFallback ? theme.raiderFallback : `tex_${kind}`;
+    const tex = resolveSpriteTexture(this, frameKey, fallbackKey);
     const selectionRing = this.add
       .circle(pos.x, pos.y, 24, 0xe6b84c, 0.2)
       .setStrokeStyle(2, 0xe6b84c, 1)
@@ -981,6 +1048,15 @@ export class BattleScene extends Phaser.Scene {
       this.showBanner(`All ${unit.kind === 'luzzu' ? 'Luzzu boats' : `${unit.kind}s`} selected!`);
     } else {
       this.selectOnlyUnit(unit.id);
+      const bark = pickMalteseCallout(unit.kind, this.calloutCounter++);
+      this.spawnFloatingText(unit.sprite.x, unit.sprite.y - 24, bark, '#fde047');
+      if (unit.kind === 'militia') {
+        const utx = Math.floor(unit.sprite.x / TILE_SIZE);
+        const uty = Math.floor(unit.sprite.y / TILE_SIZE);
+        if (this.grid[uty]?.[utx] === 'plateau') {
+          this.showBanner('🛡️ High Ground! +35% Plateau Defense');
+        }
+      }
     }
 
     if (this.onboardingStep === 'select_builder' && unit.kind === 'builder') {
@@ -1067,9 +1143,11 @@ export class BattleScene extends Phaser.Scene {
         ? 'Limestone Quarry'
         : node.kind === 'olive_tree'
           ? 'Olive Grove'
-          : node.kind === 'survivor_raft'
-            ? 'Stranded Raft'
-            : 'Fish Shoal';
+          : node.kind === 'salini'
+            ? 'Salini Salt Pans'
+            : node.kind === 'survivor_raft'
+              ? 'Stranded Raft'
+              : 'Fish Shoal';
     this.showBanner(`${labelPrefix}: ${node.remaining}/${node.maxRemaining}`);
     this.orderSelectedToNode(node);
   }
@@ -1093,6 +1171,7 @@ export class BattleScene extends Phaser.Scene {
     if (building.kind === 'camp' || building.kind === 'melite_citadel') {
       const builderCost = this.formatCostLabel(UNIT_COSTS.builder);
       const guardCost = this.formatCostLabel(UNIT_COSTS.militia);
+      const birCost = this.formatCostLabel(this.getEffectiveBuildingCost('bir'));
       this.touchController.showRadialMenu(building.sprite.x, building.sprite.y, [
         {
           id: 'train_builder',
@@ -1105,6 +1184,12 @@ export class BattleScene extends Phaser.Scene {
           label: `+Guard\n${guardCost}`,
           color: 0xb91c1c,
           onSelect: () => this.tryTrainUnit('militia'),
+        },
+        {
+          id: 'build_bir',
+          label: `Bir\n${birCost}`,
+          color: 0x0ea5e9,
+          onSelect: () => this.tryBuildStructure('bir'),
         },
         {
           id: 'set_rally',
@@ -1323,7 +1408,9 @@ export class BattleScene extends Phaser.Scene {
         ? 'Pastizzerija'
         : kind === 'torri'
           ? 'Torri Watchtower'
-          : 'Ħajt tas-Sejjieħ';
+          : kind === 'bir'
+            ? 'Bir Rainwater Cistern'
+            : 'Ħajt tas-Sejjieħ';
     this.showBanner(`Tap a green square to place ${displayName}`);
   }
 
@@ -1395,7 +1482,9 @@ export class BattleScene extends Phaser.Scene {
         ? 'Pastizzerija'
         : kind === 'torri'
           ? 'Torri'
-          : 'Ħajt tas-Sejjieħ';
+          : kind === 'bir'
+            ? 'Bir'
+            : 'Ħajt tas-Sejjieħ';
     this.showBanner(`Builder heading to build ${displayName}!`);
     this.emitHudState();
     SaveManager.saveActiveMission(this.createSnapshot());
@@ -1425,7 +1514,22 @@ export class BattleScene extends Phaser.Scene {
       this.showBanner('Ħajt tas-Sejjieħ built!');
     } else if (b.kind === 'torri') {
       SaveManager.unlockCodexCard('torri_watchtowers');
-      this.showBanner('Torri Watchtower built! Reveals coast & fires beacons!');
+      const linkedCount = this.buildings.filter(
+        (other) => other.kind === 'torri' && other.progress >= 100,
+      ).length;
+      this.showBanner(
+        linkedCount >= 2
+          ? 'Torri Signal Chain linked! +25% Guard Defense & wide sea sight!'
+          : 'Torri Watchtower built! Build a 2nd Torri to link signal fires!',
+      );
+    } else if (b.kind === 'bir') {
+      SaveManager.unlockCodexCard('bir_sienja_water');
+      SaveManager.unlockBadge('water_keeper');
+      this.add
+        .circle(b.sprite.x, b.sprite.y, 175, 0x38bdf8, 0.1)
+        .setStrokeStyle(1.5, 0x38bdf8, 0.4)
+        .setDepth(14);
+      this.showBanner('Bir Cistern built! Nearby groves & quarries yield +50% 💧');
     }
 
     this.updateFogOfWar();
@@ -1987,7 +2091,31 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    // Bir rainwater cisterns replenish nearby olive groves during dry Maltese summers
+    const activeBirs = this.buildings.filter((b) => b.kind === 'bir' && b.progress >= 100);
+    if (activeBirs.length > 0) {
+      this.birRefreshTimerMs += simDelta;
+      if (this.birRefreshTimerMs >= 6000) {
+        this.birRefreshTimerMs = 0;
+        for (const bir of activeBirs) {
+          for (const n of this.nodes) {
+            if (
+              n.kind === 'olive_tree' &&
+              n.remaining < n.maxRemaining &&
+              Phaser.Math.Distance.Between(bir.sprite.x, bir.sprite.y, n.sprite.x, n.sprite.y) <=
+                185
+            ) {
+              n.remaining = Math.min(n.maxRemaining, n.remaining + 4);
+              n.remainingLabel.setText(`${n.remaining}/${n.maxRemaining}`);
+              n.sprite.setAlpha(1);
+            }
+          }
+        }
+      }
+    }
+
     this.updateUnits(simDelta);
+    this.drawTorriSignalsAndPlateau(time);
     this.drawHealthBars();
     this.emitHudState();
   }
@@ -2093,7 +2221,13 @@ export class BattleScene extends Phaser.Scene {
           unit.attackTimerMs += delta;
           if (unit.attackTimerMs >= 1100) {
             unit.attackTimerMs = 0;
-            const dmg = this.difficulty === 'explorer' ? 4 : 8;
+            const linkedTorris =
+              this.buildings.filter((b) => b.kind === 'torri' && b.progress >= 100).length >= 2;
+            const rawDmg = this.difficulty === 'explorer' ? 4 : 8;
+            const dmg =
+              targetUnit.kind === 'militia' && linkedTorris
+                ? Math.max(2, Math.round(rawDmg * 0.75))
+                : rawDmg;
             this.damageUnit(targetUnit, dmg, '💥');
           }
           continue;
@@ -2186,7 +2320,14 @@ export class BattleScene extends Phaser.Scene {
           if (unit.gatherTimerMs >= 1100) {
             unit.gatherTimerMs = 0;
             this.lungeSprite(unit.sprite, node.sprite.x, node.sprite.y);
-            const amount = 8;
+            const nearBir = this.buildings.some(
+              (b) =>
+                b.kind === 'bir' &&
+                b.progress >= 100 &&
+                Phaser.Math.Distance.Between(b.sprite.x, b.sprite.y, node.sprite.x, node.sprite.y) <=
+                  185,
+            );
+            const amount = nearBir ? 12 : 8;
             node.remaining = Math.max(0, node.remaining - amount);
             node.remainingLabel.setText(`${node.remaining}/${node.maxRemaining}`);
             if (node.remaining === 0) {
@@ -2205,7 +2346,24 @@ export class BattleScene extends Phaser.Scene {
             } else if (node.kind === 'olive_tree') {
               this.economy.add('timber', amount);
               this.stats.timberGathered += amount;
-              this.spawnFloatingText(unit.sprite.x, unit.sprite.y - 18, `+${amount} 🪵`, '#bef264');
+              this.spawnFloatingText(
+                unit.sprite.x,
+                unit.sprite.y - 18,
+                `+${amount} 🪵${nearBir ? '💧' : ''}`,
+                '#bef264',
+              );
+            } else if (node.kind === 'salini') {
+              const saltProvisions = amount + 2;
+              this.economy.add('provisions', saltProvisions);
+              this.stats.provisionsGathered += saltProvisions;
+              SaveManager.unlockCodexCard('salini_salt_pans');
+              this.spawnFloatingText(
+                unit.sprite.x,
+                unit.sprite.y - 18,
+                `+${saltProvisions} 🧂🥐`,
+                '#f8fafc',
+              );
+              FeedbackManager.play('chisel');
             } else if (node.kind === 'survivor_raft') {
               node.remaining = 0;
               node.remainingLabel.setText('Rescued!');
@@ -2326,8 +2484,10 @@ export class BattleScene extends Phaser.Scene {
         }
       }
     }
+    const linkedTorris =
+      this.buildings.filter((b) => b.kind === 'torri' && b.progress >= 100).length >= 2;
     for (const b of this.buildings) {
-      const bRadius = b.kind === 'torri' ? 6 : 3;
+      const bRadius = b.kind === 'torri' ? (linkedTorris ? 8 : 6) : 3;
       for (let dy = -bRadius; dy <= bRadius; dy++) {
         for (let dx = -bRadius; dx <= bRadius; dx++) {
           const tx = b.tx + dx;
@@ -2447,6 +2607,41 @@ export class BattleScene extends Phaser.Scene {
     for (const b of this.buildings) {
       if (b.hp < b.maxHp || (this.missionId === 3 && b.kind === 'melite_citadel')) {
         drawBar(b.sprite.x, b.sprite.y - 34, b.hp / b.maxHp, 38);
+      }
+    }
+  }
+
+  private drawTorriSignalsAndPlateau(timeMs: number): void {
+    const g = this.torriSignalGraphics;
+    g.clear();
+
+    // 1. De Redin Coastal Torri Line-of-Sight Signal Network
+    const torris = this.buildings.filter((b) => b.kind === 'torri' && b.progress >= 100);
+    const pulse = 0.45 + 0.35 * Math.sin(timeMs * 0.005);
+    for (let i = 0; i < torris.length; i++) {
+      const a = torris[i];
+      g.fillStyle(0xf97316, 0.9);
+      g.fillCircle(a.sprite.x, a.sprite.y - 20, 4);
+      for (let j = i + 1; j < torris.length; j++) {
+        const b = torris[j];
+        const dist = Phaser.Math.Distance.Between(a.sprite.x, a.sprite.y, b.sprite.x, b.sprite.y);
+        if (dist <= 540) {
+          g.lineStyle(2.5, 0xf97316, pulse);
+          g.lineBetween(a.sprite.x, a.sprite.y - 20, b.sprite.x, b.sprite.y - 20);
+          g.lineStyle(1, 0xfef08a, pulse);
+          g.lineBetween(a.sprite.x, a.sprite.y - 20, b.sprite.x, b.sprite.y - 20);
+        }
+      }
+    }
+
+    // 2. High-Ground Plateau Defense Aura beneath Defenders (+35% attack)
+    for (const u of this.units) {
+      if (u.kind !== 'militia' || u.hp <= 0) continue;
+      const utx = Math.floor(u.sprite.x / TILE_SIZE);
+      const uty = Math.floor(u.sprite.y / TILE_SIZE);
+      if (this.grid[uty]?.[utx] === 'plateau') {
+        g.lineStyle(2, 0xfacc15, 0.8);
+        g.strokeCircle(u.sprite.x, u.sprite.y + 6, 17);
       }
     }
   }
@@ -2916,11 +3111,13 @@ export class BattleScene extends Phaser.Scene {
     FeedbackManager.vibrate([25, 45, 30]);
 
     ModalOverlay.showVictoryModal({
+      missionId: this.missionId,
       missionTitle: mission.title,
       stars,
       starLabels: mission.starLabels,
       starChecks: [star1, star2, star3],
       unlockedCards: newlyUnlocked,
+      riddle: 'riddle' in mission ? mission.riddle : undefined,
       analysis: {
         elapsedSeconds: this.elapsedSeconds,
         limestoneGathered: this.stats.limestoneGathered,

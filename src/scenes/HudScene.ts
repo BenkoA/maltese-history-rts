@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { BUILDING_COSTS, PASTIZZI_TARGET_BATCHES, UNIT_COSTS } from '../config/gameConfig';
+import { UI_STRINGS } from '../data/malteseLanguage';
+import { SaveManager } from '../services/SaveManager';
 import { FeedbackManager } from '../systems/FeedbackManager';
 import type { DifficultyMode, ResourceBag, TileKind, UnitKind } from '../types/game';
 
@@ -164,7 +166,7 @@ export class HudScene extends Phaser.Scene {
       this.game.events.emit('hud:action', 'togglePause');
     });
 
-    this.createTopButton(width - 92, 28, 56, 44, 'Map', 0x244b68, () => {
+    this.createTopButton(width - 92, 28, 56, 44, UI_STRINGS[SaveManager.getLanguage()].mapBtn, 0x244b68, () => {
       this.game.events.emit('hud:action', 'returnToMap');
     });
 
@@ -214,6 +216,13 @@ export class HudScene extends Phaser.Scene {
     const infoX = isNarrow ? mmX - 28 : width - 196;
     const infoY = isNarrow ? 84 : 28;
     const infoSize = isNarrow ? 40 : 44;
+    if (!isNarrow) {
+      const lang = SaveManager.getLanguage();
+      this.createTopButton(width - 246, 28, 46, 44, lang === 'mt' ? 'MT' : 'EN', 0x7c2d12, () => {
+        SaveManager.toggleLanguage();
+        this.handleResize();
+      });
+    }
     this.missionInfoBtnBounds = {
       x: infoX - infoSize / 2,
       y: infoY - infoSize / 2,
@@ -258,10 +267,11 @@ export class HudScene extends Phaser.Scene {
     this.selectionTrayContainer = this.add.container(0, 0).setDepth(15);
     this.edgeArrowContainer = this.add.container(0, 0).setDepth(16);
 
+    const st = UI_STRINGS[SaveManager.getLanguage()];
     const specs: HudButtonSpec[] = [
       {
         id: 'selectAllBuilders',
-        label: 'All Builders',
+        label: st.allBuilders,
         color: 0x1d4ed8,
         action: 'selectAllBuilders',
       },
@@ -285,7 +295,7 @@ export class HudScene extends Phaser.Scene {
       },
       {
         id: 'bakePastizzi',
-        label: '🥐 Bake',
+        label: st.bake,
         color: 0x15803d,
         action: 'bakePastizzi',
       },
@@ -473,9 +483,10 @@ export class HudScene extends Phaser.Scene {
 
     this.pauseLabel.setText(state.paused ? '▶' : '⏸');
 
+    const st = UI_STRINGS[SaveManager.getLanguage()];
     const cd = state.bakeCooldownSec ?? 0;
     if (this.bakeButtonText) {
-      this.bakeButtonText.setText(cd > 0 ? `🥐 Bake\n(${cd}s)` : '🥐 Bake');
+      this.bakeButtonText.setText(cd > 0 ? `${st.bake}\n(${cd}s)` : st.bake);
     }
 
     if (state.statusBanner) {
@@ -488,7 +499,7 @@ export class HudScene extends Phaser.Scene {
     const idleCount = state.idleBuilderCount ?? 0;
     const showIdle = idleCount > 0;
     this.idlePillBg.setVisible(showIdle);
-    this.idlePillText.setVisible(showIdle).setText(`💤 Idle (${idleCount})`);
+    this.idlePillText.setVisible(showIdle).setText(st.idle(idleCount));
 
     // Minimap Rendering
     if (state.minimap) {

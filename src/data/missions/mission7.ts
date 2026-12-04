@@ -45,6 +45,7 @@ export const MISSION7_NODES: Mission7NodeSpawn[] = [
   { id: 'm7_quarry_2', kind: 'quarry', tx: 14, ty: 7, remaining: 350 },
   { id: 'm7_olive_1', kind: 'olive_tree', tx: 9, ty: 4, remaining: 260 },
   { id: 'm7_olive_2', kind: 'olive_tree', tx: 13, ty: 4, remaining: 260 },
+  { id: 'm7_salini_1', kind: 'salini', tx: 14, ty: 12, remaining: 240 },
   { id: 'm7_fish_1', kind: 'fish_shoal', tx: 10, ty: 14, remaining: 300 },
 ];
 

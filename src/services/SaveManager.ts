@@ -1,6 +1,12 @@
 import { TOTAL_RELICS } from '../config/gameConfig';
 import { getTodayDateKey, getTodaysQuest } from '../data/progression';
-import type { ActiveMissionSnapshot, CampaignSaveData, DailyQuestState, DifficultyMode } from '../types/game';
+import type {
+  ActiveMissionSnapshot,
+  CampaignSaveData,
+  DailyQuestState,
+  DifficultyMode,
+  LanguageCode,
+} from '../types/game';
 
 const STORAGE_KEY = 'chronicles_of_malta_save_v1';
 
@@ -8,10 +14,13 @@ function createDefaultSave(): CampaignSaveData {
   return {
     version: 1,
     difficulty: 'explorer',
+    language: 'en',
     muted: false,
     starsByMission: {},
     unlockedCodexIds: [],
     unlockedBadgeIds: [],
+    visitedSiteIds: [],
+    solvedRiddleMissionIds: [],
     dailyQuest: null,
     activeMission: null,
   };
@@ -35,10 +44,15 @@ class SaveManagerService {
       return {
         version: 1,
         difficulty: parsed.difficulty === 'commander' ? 'commander' : 'explorer',
+        language: parsed.language === 'mt' ? 'mt' : 'en',
         muted: Boolean(parsed.muted),
         starsByMission: parsed.starsByMission ?? {},
         unlockedCodexIds: Array.isArray(parsed.unlockedCodexIds) ? parsed.unlockedCodexIds : [],
         unlockedBadgeIds: Array.isArray(parsed.unlockedBadgeIds) ? parsed.unlockedBadgeIds : [],
+        visitedSiteIds: Array.isArray(parsed.visitedSiteIds) ? parsed.visitedSiteIds : [],
+        solvedRiddleMissionIds: Array.isArray(parsed.solvedRiddleMissionIds)
+          ? parsed.solvedRiddleMissionIds
+          : [],
         dailyQuest: parsed.dailyQuest ?? null,
         activeMission: parsed.activeMission ?? null,
       };
@@ -107,6 +121,57 @@ class SaveManagerService {
   public setDifficulty(mode: DifficultyMode): void {
     this.data.difficulty = mode;
     this.persist();
+  }
+
+  public getLanguage(): LanguageCode {
+    return this.data.language ?? 'en';
+  }
+
+  public setLanguage(lang: LanguageCode): void {
+    this.data.language = lang;
+    this.persist();
+  }
+
+  public toggleLanguage(): LanguageCode {
+    const next: LanguageCode = this.getLanguage() === 'en' ? 'mt' : 'en';
+    this.setLanguage(next);
+    return next;
+  }
+
+  public toggleVisitedSite(cardId: string): boolean {
+    const list = this.data.visitedSiteIds ?? [];
+    const idx = list.indexOf(cardId);
+    let visited = false;
+    if (idx >= 0) {
+      list.splice(idx, 1);
+    } else {
+      list.push(cardId);
+      visited = true;
+    }
+    this.data.visitedSiteIds = list;
+    this.persist();
+    return visited;
+  }
+
+  public isSiteVisited(cardId: string): boolean {
+    return (this.data.visitedSiteIds ?? []).includes(cardId);
+  }
+
+  public getVisitedSiteIds(): string[] {
+    return [...(this.data.visitedSiteIds ?? [])];
+  }
+
+  public markRiddleSolved(missionId: number): boolean {
+    const list = this.data.solvedRiddleMissionIds ?? [];
+    if (list.includes(missionId)) return false;
+    list.push(missionId);
+    this.data.solvedRiddleMissionIds = list;
+    this.persist();
+    return true;
+  }
+
+  public isRiddleSolved(missionId: number): boolean {
+    return (this.data.solvedRiddleMissionIds ?? []).includes(missionId);
   }
 
   public isMuted(): boolean {
@@ -195,9 +260,10 @@ class SaveManagerService {
   }
 
   public getRelicCount(): { found: number; total: number } {
+    const riddleBonus = (this.data.solvedRiddleMissionIds ?? []).length;
     const found = Math.min(
       TOTAL_RELICS,
-      this.getTotalStars() + this.data.unlockedCodexIds.length,
+      this.getTotalStars() + this.data.unlockedCodexIds.length + riddleBonus,
     );
     return { found, total: TOTAL_RELICS };
   }

@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "playwright test",
-    "sprites": "python3 scripts/build_sprites.py"
+    "sprites": "python3 scripts/build_sprites.py",
+    "package:itch": "npm run build && rm -f chronicles-of-malta-itch.zip && (cd dist && zip -r ../chronicles-of-malta-itch.zip .)"
   },
   "dependencies": {
     "phaser": "^3.88.2"

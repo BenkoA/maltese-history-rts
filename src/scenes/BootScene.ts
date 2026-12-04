@@ -66,6 +66,10 @@ export class BootScene extends Phaser.Scene {
     this.makePastizzerijaTexture();
     this.makeRubbleWallTexture();
     this.makeTorriTexture();
+    this.makeBirTexture();
+    this.makeSaliniTexture();
+    this.makePrehistoricCampTexture();
+    this.makeRaider1942Texture();
     this.makeTempleTexture();
     this.makeMeliteCitadelTexture();
     this.makePointerTexture();
@@ -253,6 +257,81 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(0xf97316, 1);
     g.fillCircle(24, 5, 5);
     g.generateTexture('tex_torri', 48, 48);
+    g.destroy();
+  }
+
+  private makeBirTexture(): void {
+    const g = this.add.graphics();
+    // Maltese limestone well-head (ħorża tal-bir) + sparkling rainwater & wooden sienja arch
+    g.fillStyle(0xd8be82, 1);
+    g.fillCircle(24, 28, 17);
+    g.fillStyle(0x0ea5e9, 1);
+    g.fillCircle(24, 28, 11);
+    g.fillStyle(0x7dd3fc, 0.85);
+    g.fillCircle(21, 25, 4);
+    g.lineStyle(3, 0x9b7e46, 1);
+    g.strokeCircle(24, 28, 17);
+    // Wooden arch crossbeam
+    g.fillStyle(0x78350f, 1);
+    g.fillRect(10, 10, 4, 20);
+    g.fillRect(34, 10, 4, 20);
+    g.fillRect(8, 8, 32, 4);
+    g.generateTexture('tex_bir', 48, 48);
+    g.destroy();
+  }
+
+  private makeSaliniTexture(): void {
+    const g = this.add.graphics();
+    // Coastal rock-cut checkerboard salt pans (Is-Salini)
+    g.fillStyle(0xc2a872, 1);
+    g.fillRoundedRect(4, 10, 40, 30, 4);
+    const cells = [
+      { x: 7, y: 13, c: 0xf8fafc },
+      { x: 25, y: 13, c: 0xbae6fd },
+      { x: 7, y: 26, c: 0xe0f2fe },
+      { x: 25, y: 26, c: 0xffffff },
+    ];
+    for (const cell of cells) {
+      g.fillStyle(cell.c, 0.95);
+      g.fillRect(cell.x, cell.y, 16, 10);
+    }
+    g.lineStyle(2, 0x9b7e46, 1);
+    g.strokeRoundedRect(4, 10, 40, 30, 4);
+    g.generateTexture('tex_salini', 48, 48);
+    g.destroy();
+  }
+
+  private makePrehistoricCampTexture(): void {
+    const g = this.add.graphics();
+    // 3600 BC Skorba / Ħaġar Qim corbelled oval stone hut + stone rollers (rombli)
+    g.fillStyle(0xc8a45c, 1);
+    g.fillEllipse(24, 28, 38, 26);
+    g.fillStyle(0xe6cf9c, 1);
+    g.fillEllipse(24, 22, 30, 18);
+    // Warm hearth doorway
+    g.fillStyle(0x451a03, 1);
+    g.fillRoundedRect(19, 25, 10, 13, 3);
+    g.fillStyle(0xf97316, 0.9);
+    g.fillCircle(24, 33, 3);
+    // Round stone sphere rollers (rombli)
+    g.fillStyle(0xfef3c7, 1);
+    g.fillCircle(9, 39, 4);
+    g.fillCircle(39, 39, 4);
+    g.generateTexture('tex_prehistoric_camp', 48, 48);
+    g.destroy();
+  }
+
+  private makeRaider1942Texture(): void {
+    const g = this.add.graphics();
+    // 1942 Axis coastal saboteur with steel helmet (replaces 1798 tricorne anachronism)
+    g.fillStyle(0x334155, 1);
+    g.fillRoundedRect(14, 18, 20, 22, 5);
+    g.fillStyle(0xe2b89b, 1);
+    g.fillCircle(24, 14, 7);
+    // Steel helmet dome
+    g.fillStyle(0x475569, 1);
+    g.fillEllipse(24, 9, 18, 9);
+    g.generateTexture('tex_raider_1942', 48, 48);
     g.destroy();
   }
 

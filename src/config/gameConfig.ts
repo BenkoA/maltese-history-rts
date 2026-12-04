@@ -19,6 +19,7 @@ export const BUILDING_COSTS: Record<BuildingKind, ResourceCost> = {
   pastizzerija: { limestone: 40, provisions: 0, timber: 25 },
   rubble_wall: { limestone: 20, provisions: 0, timber: 0 },
   torri: { limestone: 65, provisions: 0, timber: 35 },
+  bir: { limestone: 30, provisions: 0, timber: 15 },
   megalith_temple: { limestone: 160, provisions: 40, timber: 50 },
   melite_citadel: { limestone: 0, provisions: 0, timber: 0 },
 };
@@ -46,10 +47,12 @@ export const FRAME_KEYS = {
   olive_tree: 'olive_grove_01',
   fish_shoal: 'nodes/fish_shoal',
   survivor_raft: 'nodes/survivor_raft',
+  salini: 'nodes/salini',
   camp: 'mdina_gate_01',
   pastizzerija: 'pastizzerija_01',
   rubble_wall: 'hajt_sejjieh_01',
   torri: 'torri_watchtower_01',
+  bir: 'buildings/bir',
   megalith_temple: 'megalith_temple_01',
   melite_citadel: 'mdina_gate_01',
 } as const;
@@ -57,13 +60,24 @@ export const FRAME_KEYS = {
 export interface MissionSpriteTheme {
   militiaFrame: string;
   raiderFrame: string;
+  raiderFallback?: string;
   citadelFrame: string;
+  campFrame?: string;
+  campFallback?: string;
   navalPropFrame?: string;
 }
 
 export function getMissionSpriteTheme(missionId: number, eraOverride?: number): MissionSpriteTheme {
   const effectiveId = eraOverride ?? missionId;
   switch (effectiveId) {
+    case 1:
+      return {
+        militiaFrame: 'carthaginian_defender_01',
+        raiderFrame: 'roman_legionary_01',
+        citadelFrame: 'megalith_temple_01',
+        campFrame: 'buildings/prehistoric_camp',
+        campFallback: 'tex_prehistoric_camp',
+      };
     case 2:
       return {
         militiaFrame: 'carthaginian_defender_01',
@@ -93,7 +107,8 @@ export function getMissionSpriteTheme(missionId: number, eraOverride?: number): 
     case 5:
       return {
         militiaFrame: 'bren_gunner_1942_01',
-        raiderFrame: 'french_grenadier_1798_01',
+        raiderFrame: 'units/raider_1942',
+        raiderFallback: 'tex_raider_1942',
         citadelFrame: 'valletta_bastion_01',
       };
     default:
@@ -104,6 +119,49 @@ export function getMissionSpriteTheme(missionId: number, eraOverride?: number): 
       };
   }
 }
+
+export const MISSION_LANDMARKS: Record<number, Array<{ tx: number; ty: number; label: string }>> = {
+  1: [
+    { tx: 14, ty: 3.6, label: '🏛️ Ħaġar Qim Temple Pad' },
+    { tx: 9.5, ty: 6.2, label: '⚪ Rombli (Stone Rollers) Path' },
+    { tx: 4, ty: 5.8, label: '🔥 Skorba Masons’ Hearth' },
+  ],
+  2: [
+    { tx: 7, ty: 3.5, label: '🏰 L-Imdina (Melite Ridge +35% 🛡️)' },
+    { tx: 16.5, ty: 10.8, label: '⚓ Roman Landing Shore' },
+  ],
+  6: [
+    { tx: 18, ty: 3.5, label: '🪨 Il-Gżejjer ta’ San Pawl (Selmunett)' },
+    { tx: 7, ty: 5.6, label: '🔥 San Pawl il-Baħar Bonfire Shore' },
+  ],
+  7: [
+    { tx: 8.5, ty: 3.2, label: '🌿 Wied tal-Għawdex & Sienja Terrace' },
+    { tx: 14, ty: 11.1, label: '🧂 Is-Salini ta’ Xwejni (Salt Pans)' },
+  ],
+  3: [
+    { tx: 6, ty: 5.6, label: '🏰 Il-Birgu & Sant’Anġlu' },
+    { tx: 13.5, ty: 4.5, label: '🛡️ Forti Sant’Iermu' },
+    { tx: 10, ty: 8.1, label: '⛓️ Grand Harbour Iron Chain' },
+  ],
+  8: [
+    { tx: 9.5, ty: 5.4, label: '📐 Għolja Xebb ir-Ras (Il-Belt Valletta)' },
+    { tx: 9.5, ty: 2.2, label: '🌊 Marsamxett' },
+    { tx: 14, ty: 13.2, label: '⚓ Il-Port il-Kbir' },
+  ],
+  4: [
+    { tx: 6, ty: 4.6, label: '🏰 L-Imdina National Congress' },
+    { tx: 13.5, ty: 6, label: '🧱 Tas-Samra Blockade Ridge' },
+  ],
+  5: [
+    { tx: 19.5, ty: 5.5, label: '⚓ Il-Port il-Kbir Breakwater' },
+    { tx: 8, ty: 3.6, label: '🪨 Limestone Xelters & Spotters' },
+    { tx: 10, ty: 10.2, label: '🚢 Santa Marija Convoy Channel' },
+  ],
+  99: [
+    { tx: 8.5, ty: 4.5, label: '🛡️ Maltese Ridge (+35% Defense)' },
+    { tx: 14, ty: 11.1, label: '🧂 Coastal Salini' },
+  ],
+};
 
 export const ATLAS_PORTRAIT_RECTS: Record<string, { x: number; y: number; w: number; h: number }> = {
   maltese_builder_01: { x: 525, y: 2, w: 154, h: 256 },

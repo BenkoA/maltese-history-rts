@@ -8,6 +8,7 @@ class FeedbackManagerService {
   private ambientTimer: number | null = null;
   private ambientStep = 0;
   private ambientMode: 'map' | 'battle' = 'map';
+  private ambientEraId = 0;
 
   constructor() {
     this.muted = SaveManager.isMuted();
@@ -26,29 +27,63 @@ class FeedbackManagerService {
     return this.muted;
   }
 
-  public startAmbientMusic(mode: 'map' | 'battle' = 'map'): void {
+  public startAmbientMusic(mode: 'map' | 'battle' = 'map', eraMissionId = 0): void {
     this.ambientMode = mode;
+    this.ambientEraId = eraMissionId;
     if (typeof window === 'undefined') return;
     if (this.ambientTimer !== null) {
       window.clearInterval(this.ambientTimer);
       this.ambientTimer = null;
     }
+
     const mapMotif = [293.66, 369.99, 440.0, 493.88, 587.33, 493.88, 440.0, 369.99];
-    const battleMotif = [293.66, 329.63, 440.0, 523.25, 440.0, 392.0, 329.63, 293.66];
-    const intervalMs = mode === 'map' ? 1450 : 1200;
+    const prehistoricMotif = [293.66, 440.0, 392.0, 440.0, 587.33, 440.0, 329.63, 293.66];
+    const classicalArabMotif = [293.66, 369.99, 392.0, 440.0, 523.25, 493.88, 440.0, 369.99];
+    const knightsMotif = [293.66, 349.23, 440.0, 493.88, 587.33, 440.0, 349.23, 293.66];
+    const convoyMotif = [261.63, 349.23, 392.0, 523.25, 440.0, 392.0, 349.23, 261.63];
+
+    const intervalMs = mode === 'map' ? 1450 : eraMissionId === 1 ? 1350 : 1150;
 
     this.ambientTimer = window.setInterval(() => {
       if (this.muted) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (!this.audioCtx || this.audioCtx.state !== 'running') return;
 
-      const notes = this.ambientMode === 'map' ? mapMotif : battleMotif;
-      const freq = notes[this.ambientStep % notes.length];
-      this.ambientStep += 1;
+      const step = this.ambientStep++;
       const now = this.audioCtx.currentTime;
-      this.tone(this.audioCtx, freq, freq * 0.998, 0.45, 'triangle', 0.022, now);
-      if (this.ambientStep % 2 === 1) {
-        this.tone(this.audioCtx, freq * 1.5, freq * 1.5, 0.35, 'sine', 0.01, now + 0.04);
+
+      if (this.ambientMode === 'map') {
+        const freq = mapMotif[step % mapMotif.length];
+        this.tone(this.audioCtx, freq, freq * 0.998, 0.45, 'triangle', 0.022, now);
+        if (step % 2 === 1) {
+          this.tone(this.audioCtx, freq * 1.5, freq * 1.5, 0.35, 'sine', 0.01, now + 0.04);
+        }
+        return;
+      }
+
+      if (this.ambientEraId === 1) {
+        // 3600 BC: Prehistoric frame drum + bone flute fifths
+        const freq = prehistoricMotif[step % prehistoricMotif.length];
+        this.tone(this.audioCtx, 88, 52, 0.16, 'sine', 0.035, now);
+        this.tone(this.audioCtx, freq, freq, 0.48, 'sine', 0.02, now + 0.05);
+      } else if (this.ambientEraId === 3 || this.ambientEraId === 8) {
+        // 1565–1566: Knights Dorian cadence + Mota church bell chime
+        const freq = knightsMotif[step % knightsMotif.length];
+        this.tone(this.audioCtx, freq, freq, 0.42, 'triangle', 0.024, now);
+        if (step % 4 === 0) {
+          this.tone(this.audioCtx, 880, 880, 0.55, 'sine', 0.015, now + 0.06);
+        }
+      } else if (this.ambientEraId === 4 || this.ambientEraId === 5) {
+        // 1798–1942: Brisk cadence + Grand Harbour brass fourths
+        const freq = convoyMotif[step % convoyMotif.length];
+        this.tone(this.audioCtx, freq, freq, 0.36, 'triangle', 0.025, now);
+        if (step % 2 === 0) {
+          this.tone(this.audioCtx, 130.81, 110.0, 0.12, 'triangle', 0.02, now);
+        }
+      } else {
+        // 218 BC – 870 AD: Mediterranean għana / oud arpeggio
+        const freq = classicalArabMotif[step % classicalArabMotif.length];
+        this.tone(this.audioCtx, freq, freq * 0.997, 0.44, 'triangle', 0.022, now);
       }
     }, intervalMs);
   }

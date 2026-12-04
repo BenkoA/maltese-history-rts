@@ -7,7 +7,16 @@ import { HudScene } from './scenes/HudScene';
 import './style.css';
 
 if ('serviceWorker' in navigator) {
-  registerSW({ immediate: true });
+  try {
+    registerSW({
+      immediate: true,
+      onRegisterError: () => {
+        // Ignore gracefully when embedded inside cross-origin iframes (e.g. itch.io)
+      },
+    });
+  } catch {
+    // Ignore iframe service worker restrictions
+  }
 }
 
 const config: Phaser.Types.Core.GameConfig = {

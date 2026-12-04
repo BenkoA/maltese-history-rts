@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CAMPAIGN_MISSIONS } from '../data/codex';
+import { UI_STRINGS } from '../data/malteseLanguage';
 import { SKIRMISH_MISSION_ID } from '../data/missions/skirmish';
 import { LicenseManager } from '../services/LicenseManager';
 import { SaveManager } from '../services/SaveManager';
@@ -18,7 +19,9 @@ export class ArchipelagoMapScene extends Phaser.Scene {
 
   public create(): void {
     const { width, height } = this.scale;
-    FeedbackManager.startAmbientMusic('map');
+    const lang = SaveManager.getLanguage();
+    const strings = UI_STRINGS[lang];
+    FeedbackManager.startAmbientMusic('map', 0);
 
     // Deep Mediterranean Sea background
     this.add.rectangle(width / 2, height / 2, width, height, 0x0d2538);
@@ -30,8 +33,8 @@ export class ArchipelagoMapScene extends Phaser.Scene {
     // Top Header Bar
     this.add.rectangle(width / 2, 26, width, 52, 0x102a40, 0.92).setDepth(20);
     this.add
-      .text(14, 14, 'CHRONICLES OF MALTA', {
-        fontSize: '18px',
+      .text(12, 10, strings.mapTitle, {
+        fontSize: width < 700 ? '14px' : '16px',
         fontStyle: 'bold',
         color: '#e6b84c',
       })
@@ -39,15 +42,14 @@ export class ArchipelagoMapScene extends Phaser.Scene {
 
     const relics = SaveManager.getRelicCount();
     this.add
-      .text(width / 2, 16, `${relics.found} / ${relics.total} Maltese Relics Found`, {
-        fontSize: '14px',
+      .text(12, 30, strings.relicsFound(relics.found, relics.total), {
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#fff8e7',
       })
-      .setOrigin(0.5, 0)
       .setDepth(21);
 
-    // Top-right controls: Badges, Difficulty, Codex, Mute (all >= 44px touch targets)
+    // Top-right controls: Language (EN/MT), Badges, Difficulty, Codex, Mute
     this.createTopControls(width);
 
     // Bottom-left "Malta Through Time" Living Museum button
@@ -57,7 +59,7 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .setDepth(22);
     this.add
-      .text(86, height - 32, '🏛️ Time Museum', {
+      .text(86, height - 32, strings.museum, {
         fontSize: '13px',
         fontStyle: 'bold',
         color: '#fff8e7',
@@ -79,11 +81,16 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .setDepth(22);
     this.add
-      .text(skirmishX, skirmishY, skirmishUnlocked ? '⚔️ Skirmish' : '🔒 Skirmish', {
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: '#fff8e7',
-      })
+      .text(
+        skirmishX,
+        skirmishY,
+        skirmishUnlocked ? strings.skirmish : strings.skirmishLocked,
+        {
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#fff8e7',
+        },
+      )
       .setOrigin(0.5)
       .setDepth(23);
     skirmishBg.on('pointerdown', () => {
@@ -106,7 +113,7 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       }
     });
 
-    // Mission Pins on Malta, Gozo, Comino
+    // Mission Pins across Malta & Gozo
     this.createMissionPins(width, height);
 
     // If an active mid-mission save exists, show Resume prompt
@@ -115,8 +122,12 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       this.createResumeBanner(width, height);
     }
 
-    this.scale.on('resize', () => {
+    const onResize = () => {
       this.scene.restart();
+    };
+    this.scale.on('resize', onResize);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off('resize', onResize);
     });
   }
 
@@ -124,72 +135,119 @@ export class ArchipelagoMapScene extends Phaser.Scene {
     const g = this.mapGraphics;
     g.clear();
 
-    // Subtle sea contour ripples
-    g.lineStyle(1, 0x1e4d6b, 0.55);
+    // Subtle sea contour ripples & compass rose lines
+    g.lineStyle(1, 0x1e4d6b, 0.45);
     for (let r = 0; r < 6; r++) {
-      g.strokeEllipse(width * 0.5, height * 0.54, width * (0.45 + r * 0.12), height * (0.45 + r * 0.12));
+      g.strokeEllipse(
+        width * 0.52,
+        height * 0.54,
+        width * (0.44 + r * 0.11),
+        height * (0.44 + r * 0.11),
+      );
     }
 
-    // GOZO (Northwest island)
-    g.fillStyle(0xd8be82, 1);
-    g.lineStyle(3, 0x9b7e46, 1);
+    // Shallow turquoise coastal shelf glow around the Maltese Archipelago
+    const drawIsland = (pts: Phaser.Geom.Point[]) => {
+      g.lineStyle(8, 0x38bdf8, 0.22);
+      g.strokePoints(pts, true);
+      g.fillStyle(0xd8be82, 1);
+      g.fillPoints(pts, true);
+      g.lineStyle(2.5, 0x9b7e46, 1);
+      g.strokePoints(pts, true);
+    };
+
+    // GĦAWDEX / GOZO (Detailed silhouette: Dwejra west cliffs, Xwejni/Ramla north, Mġarr southeast)
     const gozoPts = [
-      new Phaser.Geom.Point(width * 0.16, height * 0.25),
-      new Phaser.Geom.Point(width * 0.25, height * 0.19),
-      new Phaser.Geom.Point(width * 0.36, height * 0.23),
-      new Phaser.Geom.Point(width * 0.35, height * 0.34),
-      new Phaser.Geom.Point(width * 0.23, height * 0.36),
-      new Phaser.Geom.Point(width * 0.15, height * 0.31),
+      new Phaser.Geom.Point(width * 0.14, height * 0.25), // Dwejra Point
+      new Phaser.Geom.Point(width * 0.18, height * 0.19), // Għarb / Wied il-Mielaħ
+      new Phaser.Geom.Point(width * 0.25, height * 0.18), // Xwejni Salt Pans
+      new Phaser.Geom.Point(width * 0.32, height * 0.20), // Ramla l-Ħamra
+      new Phaser.Geom.Point(width * 0.37, height * 0.24), // Qala Point
+      new Phaser.Geom.Point(width * 0.35, height * 0.32), // Mġarr Harbour
+      new Phaser.Geom.Point(width * 0.28, height * 0.35), // Xlendi Cliffs
+      new Phaser.Geom.Point(width * 0.19, height * 0.34), // Ta' Ċenċ
+      new Phaser.Geom.Point(width * 0.14, height * 0.29),
     ];
-    g.fillPoints(gozoPts, true);
-    g.strokePoints(gozoPts, true);
+    drawIsland(gozoPts);
 
-    // COMINO (Between Gozo and Malta)
+    // KEMMUNA / COMINO & KEMMUNETT (Blue Lagoon channel)
     const cominoPts = [
-      new Phaser.Geom.Point(width * 0.40, height * 0.39),
-      new Phaser.Geom.Point(width * 0.46, height * 0.37),
-      new Phaser.Geom.Point(width * 0.47, height * 0.44),
-      new Phaser.Geom.Point(width * 0.41, height * 0.45),
+      new Phaser.Geom.Point(width * 0.39, height * 0.38),
+      new Phaser.Geom.Point(width * 0.44, height * 0.36),
+      new Phaser.Geom.Point(width * 0.46, height * 0.41),
+      new Phaser.Geom.Point(width * 0.42, height * 0.44),
+      new Phaser.Geom.Point(width * 0.39, height * 0.42),
     ];
-    g.fillPoints(cominoPts, true);
-    g.strokePoints(cominoPts, true);
+    drawIsland(cominoPts);
+    // Kemmunett tiny islet
+    g.fillStyle(0xe6cf9c, 1);
+    g.fillCircle(width * 0.38, height * 0.40, 3.5);
 
-    // MALTA (Southeast main island with Grand Harbour & Marsaxlokk indent)
+    // MALTA (True silhouette with Marfa, Mellieħa Bay, St. Paul's Bay indent, Grand Harbour indent, Marsaxlokk Bay, Dingli Cliffs)
     const maltaPts = [
-      new Phaser.Geom.Point(width * 0.48, height * 0.48),
-      new Phaser.Geom.Point(width * 0.62, height * 0.47),
-      new Phaser.Geom.Point(width * 0.74, height * 0.55),
-      new Phaser.Geom.Point(width * 0.78, height * 0.67),
-      new Phaser.Geom.Point(width * 0.71, height * 0.79),
-      new Phaser.Geom.Point(width * 0.58, height * 0.80),
-      new Phaser.Geom.Point(width * 0.49, height * 0.66),
+      new Phaser.Geom.Point(width * 0.45, height * 0.46), // Marfa / Ċirkewwa
+      new Phaser.Geom.Point(width * 0.49, height * 0.44), // Armier
+      new Phaser.Geom.Point(width * 0.48, height * 0.48), // Mellieħa Bay indent
+      new Phaser.Geom.Point(width * 0.52, height * 0.47), // Xemxija
+      new Phaser.Geom.Point(width * 0.51, height * 0.51), // St. Paul's Bay indent
+      new Phaser.Geom.Point(width * 0.56, height * 0.49), // Qawra Point
+      new Phaser.Geom.Point(width * 0.63, height * 0.52), // Pembroke / Sliema
+      new Phaser.Geom.Point(width * 0.66, height * 0.55), // Marsamxett indent
+      new Phaser.Geom.Point(width * 0.69, height * 0.54), // Valletta Sciberras tip
+      new Phaser.Geom.Point(width * 0.67, height * 0.58), // Il-Port il-Kbir (Grand Harbour creek)
+      new Phaser.Geom.Point(width * 0.72, height * 0.57), // Ricasoli / Birgu
+      new Phaser.Geom.Point(width * 0.78, height * 0.64), // Marsaskala / Delimara
+      new Phaser.Geom.Point(width * 0.74, height * 0.70), // Marsaxlokk Bay indent
+      new Phaser.Geom.Point(width * 0.76, height * 0.74), // Birżebbuġa / Kalafrana
+      new Phaser.Geom.Point(width * 0.68, height * 0.80), // Żurrieq / Blue Grotto
+      new Phaser.Geom.Point(width * 0.59, height * 0.78), // Qrendi / Ħaġar Qim cliffs
+      new Phaser.Geom.Point(width * 0.49, height * 0.70), // Dingli Cliffs
+      new Phaser.Geom.Point(width * 0.45, height * 0.59), // Għajn Tuffieħa / Golden Bay
+      new Phaser.Geom.Point(width * 0.44, height * 0.52), // Anchor Bay
     ];
-    g.fillPoints(maltaPts, true);
-    g.strokePoints(maltaPts, true);
+    drawIsland(maltaPts);
 
-    // Island labels
-    this.add.text(width * 0.24, height * 0.28, 'GOZO', {
-      fontSize: '12px',
+    // IL-GŻEJJER TA' SAN PAWL (Selmunett Islet in St. Paul's Bay)
+    g.fillStyle(0xe6cf9c, 1);
+    g.fillEllipse(width * 0.535, height * 0.475, 9, 5);
+
+    // FILFLA (Protected rocky islet south of Qrendi!)
+    g.fillStyle(0xc2a872, 1);
+    g.lineStyle(1.5, 0x38bdf8, 0.5);
+    g.fillEllipse(width * 0.57, height * 0.86, 12, 6);
+    g.strokeEllipse(width * 0.57, height * 0.86, 16, 9);
+
+    // Bilingual Island & Heritage Place Labels
+    this.add.text(width * 0.21, height * 0.28, 'GĦAWDEX · GOZO', {
+      fontSize: '11px',
       fontStyle: 'bold',
       color: '#5c431d',
     });
-    this.add.text(width * 0.41, height * 0.40, 'COMINO', {
-      fontSize: '10px',
+    this.add.text(width * 0.39, height * 0.44, 'KEMMUNA', {
+      fontSize: '9px',
+      fontStyle: 'bold',
+      color: '#cbd5e1',
+    });
+    this.add.text(width * 0.57, height * 0.64, 'MALTA', {
+      fontSize: '13px',
       fontStyle: 'bold',
       color: '#5c431d',
     });
-    this.add.text(width * 0.58, height * 0.64, 'MALTA', {
-      fontSize: '14px',
-      fontStyle: 'bold',
-      color: '#5c431d',
+    this.add.text(width * 0.545, height * 0.87, 'Filfla', {
+      fontSize: '9px',
+      fontStyle: 'italic',
+      color: '#94a3b8',
+    });
+    this.add.text(width * 0.74, height * 0.76, 'Marsaxlokk', {
+      fontSize: '9px',
+      color: '#bae6fd',
     });
   }
 
   private drawVoyageTrail(width: number, height: number): void {
-    const chronologicalIds = [1, 2, 6, 7, 3, 8, 4, 5];
-    const ordered = chronologicalIds
-      .map((id) => CAMPAIGN_MISSIONS.find((m) => m.id === id))
-      .filter((m): m is NonNullable<typeof m> => Boolean(m));
+    const ordered = [...CAMPAIGN_MISSIONS].sort(
+      (a, b) => (a.chapterNumber ?? a.id) - (b.chapterNumber ?? b.id),
+    );
 
     const trail = this.add.graphics().setDepth(8);
     for (let i = 0; i < ordered.length - 1; i++) {
@@ -246,10 +304,10 @@ export class ArchipelagoMapScene extends Phaser.Scene {
         .setDepth(10);
     }
 
-    // Animated Marsaxlokk & St. Paul's Bay Luzzu boats (always show gentle harbour life, extra boat on stars)
+    // Animated Marsaxlokk & St. Paul's Bay Luzzu boats
     const lTex = resolveSpriteTexture(this, 'luzzu_boat_01', 'tex_luzzu');
     const luzzu1 = this.add
-      .image(width * 0.77, height * 0.74, lTex.key, lTex.frame)
+      .image(width * 0.78, height * 0.71, lTex.key, lTex.frame)
       .setDisplaySize(32, 26)
       .setDepth(11);
     this.tweens.add({
@@ -277,7 +335,7 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       });
     }
 
-    // Mission 4 & 8 restoration: Coastal Torri beacon & Valletta fortifications
+    // Mission 4 & 8 restoration: Coastal Torri beacon & Gozo Ċittadella signal
     if (m4Stars > 0 || m8Stars > 0) {
       const torriTex = resolveSpriteTexture(this, 'torri_watchtower_01', 'tex_torri');
       this.add
@@ -295,18 +353,43 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       });
     }
 
-    // Mission 5 restoration: SS Ohio anchored off Grand Harbour
+    // Mission 5 restoration: SS Ohio anchored at Grand Harbour
     if (m5Stars > 0) {
       const ohioTex = resolveSpriteTexture(this, 'ss_ohio_tanker_01', 'tex_convoy');
       this.add
-        .image(width * 0.78, height * 0.56, ohioTex.key, ohioTex.frame)
+        .image(width * 0.82, height * 0.58, ohioTex.key, ohioTex.frame)
         .setDisplaySize(38, 26)
         .setDepth(11);
     }
   }
 
   private createTopControls(width: number): void {
+    const lang = SaveManager.getLanguage();
+    const strings = UI_STRINGS[lang];
     const diff = SaveManager.getDifficulty();
+
+    // Bilingual Malti / English Toggle (🇲🇹 EN / MT)
+    if (width >= 600) {
+      const langBg = this.add
+        .rectangle(width - 392, 26, 58, 42, 0x7c2d12, 1)
+        .setStrokeStyle(2, 0xe6b84c)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(22);
+      this.add
+        .text(width - 392, 26, lang === 'mt' ? '🇲🇹 MT' : '🇲🇹 EN', {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#fff8e7',
+        })
+        .setOrigin(0.5)
+        .setDepth(23);
+      langBg.on('pointerdown', () => {
+        FeedbackManager.play('tap');
+        SaveManager.toggleLanguage();
+        this.scene.restart();
+      });
+    }
+
     const diffBg = this.add
       .rectangle(width - 210, 26, 128, 42, diff === 'explorer' ? 0x15803d : 0xb45309, 1)
       .setStrokeStyle(2, 0xfff8e7)
@@ -314,7 +397,7 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       .setDepth(22);
 
     this.difficultyBtnText = this.add
-      .text(width - 210, 26, diff === 'explorer' ? 'Explorer' : 'Commander', {
+      .text(width - 210, 26, diff === 'explorer' ? strings.explorer : strings.commander, {
         fontSize: '13px',
         fontStyle: 'bold',
         color: '#ffffff',
@@ -326,11 +409,12 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       FeedbackManager.play('tap');
       const next = SaveManager.getDifficulty() === 'explorer' ? 'commander' : 'explorer';
       SaveManager.setDifficulty(next);
+      const st = UI_STRINGS[SaveManager.getLanguage()];
       diffBg.setFillStyle(next === 'explorer' ? 0x15803d : 0xb45309);
-      this.difficultyBtnText.setText(next === 'explorer' ? 'Explorer' : 'Commander');
+      this.difficultyBtnText.setText(next === 'explorer' ? st.explorer : st.commander);
     });
 
-    // Badges & Daily Quest Button
+    // Badges & Daily Quest Button (kept at width - 318 for mobile ergonomics & test stability)
     const badgesBg = this.add
       .rectangle(width - 318, 26, 76, 42, 0x15803d, 1)
       .setStrokeStyle(2, 0xe6b84c)
@@ -356,7 +440,7 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .setDepth(22);
     this.add
-      .text(width - 102, 26, 'Codex', {
+      .text(width - 102, 26, strings.codex, {
         fontSize: '13px',
         fontStyle: 'bold',
         color: '#fff8e7',
@@ -392,16 +476,17 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       const py = height * mission.mapPin.yRatio;
       const unlocked = LicenseManager.isMissionUnlocked(mission.id);
       const stars = SaveManager.getMissionStars(mission.id);
+      const chNum = mission.chapterNumber ?? mission.id;
 
       const pin = this.add
-        .circle(px, py, 24, unlocked ? 0xe6b84c : 0x475569, 1)
+        .circle(px, py, 22, unlocked ? 0xe6b84c : 0x475569, 1)
         .setStrokeStyle(3, unlocked ? 0xfff8e7 : 0x94a3b8)
         .setInteractive({ useHandCursor: true })
         .setDepth(15);
 
       const label = this.add
-        .text(px, py, unlocked ? `${mission.id}` : `🔒${mission.id}`, {
-          fontSize: '14px',
+        .text(px, py, unlocked ? `${chNum}` : `🔒${chNum}`, {
+          fontSize: '13px',
           fontStyle: 'bold',
           color: unlocked ? '#162432' : '#f8fafc',
         })
@@ -409,12 +494,12 @@ export class ArchipelagoMapScene extends Phaser.Scene {
         .setDepth(16);
 
       const caption = this.add
-        .text(px, py + 30, `${mission.era}${stars > 0 ? ' ' + '⭐'.repeat(stars) : ''}`, {
-          fontSize: '11px',
+        .text(px, py + 28, `${mission.era}${stars > 0 ? ' ' + '⭐'.repeat(stars) : ''}`, {
+          fontSize: '10px',
           fontStyle: 'bold',
           color: '#fff8e7',
-          backgroundColor: 'rgba(13,37,56,0.82)',
-          padding: { x: 4, y: 2 },
+          backgroundColor: 'rgba(13,37,56,0.84)',
+          padding: { x: 4, y: 1 },
         })
         .setOrigin(0.5)
         .setDepth(16);
@@ -438,7 +523,6 @@ export class ArchipelagoMapScene extends Phaser.Scene {
         }
       });
 
-      // Keep references used
       label.setName(`mission-pin-${mission.id}`);
       caption.setName(`mission-caption-${mission.id}`);
     });
@@ -448,15 +532,18 @@ export class ArchipelagoMapScene extends Phaser.Scene {
     const active = SaveManager.getActiveMission();
     if (!active) return;
 
+    const meta = CAMPAIGN_MISSIONS.find((m) => m.id === active.missionId);
+    const chLabel = meta?.chapterNumber ?? active.missionId;
+
     const btn = this.add
-      .rectangle(width / 2, height - 34, 290, 48, 0x15803d, 0.96)
+      .rectangle(width / 2, height - 34, 270, 46, 0x15803d, 0.96)
       .setStrokeStyle(2, 0xe6b84c)
       .setInteractive({ useHandCursor: true })
       .setDepth(25);
 
     this.add
-      .text(width / 2, height - 34, `▶ Resume Mission ${active.missionId} (${Math.round(active.templeProgress)}%)`, {
-        fontSize: '14px',
+      .text(width / 2, height - 34, `▶ Resume Ch. ${chLabel} (${Math.round(active.templeProgress)}%)`, {
+        fontSize: '13px',
         fontStyle: 'bold',
         color: '#ffffff',
       })

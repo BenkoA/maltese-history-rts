@@ -50,6 +50,7 @@ export const MISSION4_NODES: Mission4NodeSpawn[] = [
   { id: 'm4_quarry_2', kind: 'quarry', tx: 11, ty: 3, remaining: 420 },
   { id: 'm4_olive_1', kind: 'olive_tree', tx: 3, ty: 3, remaining: 260 },
   { id: 'm4_olive_2', kind: 'olive_tree', tx: 9, ty: 9, remaining: 260 },
+  { id: 'm4_salini_1', kind: 'salini', tx: 12, ty: 12, remaining: 220 },
   { id: 'm4_fish_1', kind: 'fish_shoal', tx: 8, ty: 14, remaining: 300 },
   { id: 'm4_fish_2', kind: 'fish_shoal', tx: 16, ty: 14, remaining: 300 },
 ];

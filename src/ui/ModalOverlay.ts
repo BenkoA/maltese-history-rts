@@ -9,7 +9,12 @@ import {
 import { LicenseManager } from '../services/LicenseManager';
 import { SaveManager } from '../services/SaveManager';
 import { FeedbackManager } from '../systems/FeedbackManager';
-import type { ActiveMissionSnapshot, CodexCard, MissionMetadata } from '../types/game';
+import type {
+  ActiveMissionSnapshot,
+  CodexCard,
+  MissionMetadata,
+  MissionRiddle,
+} from '../types/game';
 
 function getModalRoot(): HTMLElement {
   const el = document.getElementById('modal-root');
@@ -118,14 +123,26 @@ export const ModalOverlay = {
 
   showCodexModal(): void {
     const unlockedIds = SaveManager.getUnlockedCodexIds();
+    const visitedIds = SaveManager.getVisitedSiteIds();
     const cardsHtml = HERITAGE_CODEX.map((card) => {
       const unlocked = unlockedIds.includes(card.id);
+      const visited = visitedIds.includes(card.id);
+      const visitHtml =
+        unlocked && card.visitPrompt
+          ? `
+            <p style="color:#fde68a;font-size:0.82rem;margin-top:4px;">🗺️ <strong>Family Explorer:</strong> ${card.visitPrompt}</p>
+            <button type="button" class="malta-btn ${visited ? 'malta-btn-primary' : 'malta-btn-secondary'}" data-visit-card="${card.id}" style="min-height:34px;padding:4px 10px;font-size:0.78rem;margin-top:4px;">
+              ${visited ? '✅ Visited in Real Life!' : '📍 Stamp Passport: I Visited Here!'}
+            </button>
+          `
+          : '';
       return `
         <div class="malta-codex-card" style="opacity:${unlocked ? 1 : 0.55}">
           <h3>${unlocked ? '📜' : '🔒'} ${card.title} <small>(${card.malteseTerm})</small></h3>
           <p style="font-size:0.78rem;color:#e6b84c;margin-bottom:4px;">📍 ${card.siteTag} · ${card.era}</p>
           <p>${unlocked ? card.summary : `Play chapters and build Maltese landmarks to unlock.`}</p>
           ${unlocked ? `<p style="color:#a7f3d0;font-size:0.84rem;">💡 <strong>Did you know?</strong> ${card.didYouKnow}</p>` : ''}
+          ${visitHtml}
         </div>
       `;
     }).join('');
@@ -134,14 +151,28 @@ export const ModalOverlay = {
     root.innerHTML = `
       <div class="malta-backdrop" data-testid="codex-modal">
         <div class="malta-modal">
-          <h2>Maltese Heritage Codex (${unlockedIds.length}/${HERITAGE_CODEX.length})</h2>
+          <h2>Maltese Heritage Codex (${unlockedIds.length}/${HERITAGE_CODEX.length}) · Passport Stamps: <span id="passport-stamp-count">${visitedIds.length}</span></h2>
           ${cardsHtml}
-          <div class="malta-btn-row">
+          <div class="malta-btn-row" style="position:sticky;bottom:0;background:#102a40;padding-top:8px;z-index:2;">
             <button class="malta-btn malta-btn-primary" id="btn-close-codex">Back to Archipelago</button>
           </div>
         </div>
       </div>
     `;
+
+    root.querySelector('.malta-modal')?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-visit-card]');
+      if (!btn) return;
+      const cardId = btn.dataset.visitCard!;
+      const nowVisited = SaveManager.toggleVisitedSite(cardId);
+      FeedbackManager.play('bell');
+      btn.className = nowVisited ? 'malta-btn malta-btn-primary' : 'malta-btn malta-btn-secondary';
+      btn.textContent = nowVisited
+        ? '✅ Visited in Real Life!'
+        : '📍 Stamp Passport: I Visited Here!';
+      const countEl = document.getElementById('passport-stamp-count');
+      if (countEl) countEl.textContent = String(SaveManager.getVisitedSiteIds().length);
+    });
 
     document.getElementById('btn-close-codex')?.addEventListener('click', () => {
       FeedbackManager.play('tap');
@@ -376,7 +407,7 @@ export const ModalOverlay = {
       : undefined;
     const scale = portraitRect ? 56 / Math.max(portraitRect.w, portraitRect.h) : 1;
     const portraitHtml = portraitRect
-      ? `<div style="width:56px;height:56px;flex-shrink:0;border-radius:12px;border:2px solid #e6b84c;background-color:#0d2233;background-image:url('/assets/malta_atlas.png');background-size:${Math.round(1808 * scale)}px ${Math.round(715 * scale)}px;background-position:-${Math.round(portraitRect.x * scale)}px -${Math.round(portraitRect.y * scale)}px;"></div>`
+      ? `<div style="width:56px;height:56px;flex-shrink:0;border-radius:12px;border:2px solid #e6b84c;background-color:#0d2233;background-image:url('./assets/malta_atlas.png');background-size:${Math.round(1808 * scale)}px ${Math.round(715 * scale)}px;background-position:-${Math.round(portraitRect.x * scale)}px -${Math.round(portraitRect.y * scale)}px;"></div>`
       : '';
 
     const storyCardHtml = mission.guideGreeting
@@ -417,6 +448,23 @@ export const ModalOverlay = {
       `
         : '';
 
+    const vocabHtml =
+      mission.vocab && mission.vocab.length > 0
+        ? `
+        <div class="malta-codex-card" data-testid="maltese-vocab-strip" style="padding:8px 10px;">
+          <h3 style="margin-bottom:4px;">🇲🇹 Kliem Malti (Maltese Words)</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${mission.vocab
+              .map(
+                (v) =>
+                  `<span style="background:rgba(14,165,233,0.18);border:1px solid #38bdf8;border-radius:999px;padding:2px 8px;font-size:0.78rem;color:#fff8e7;"><strong>${v.mt}</strong> = ${v.en}</span>`,
+              )
+              .join('')}
+          </div>
+        </div>
+      `
+        : '';
+
     const root = getModalRoot();
     root.innerHTML = `
       <div class="malta-backdrop" data-testid="mission-briefing-modal">
@@ -424,6 +472,7 @@ export const ModalOverlay = {
           <h2>${mission.title}</h2>
           <p style="color:#e6b84c;font-weight:700;margin-bottom:6px;">${mission.era} · ${mission.location}</p>
           ${storyCardHtml}
+          ${vocabHtml}
           <p>${mission.shortHook}</p>
           <div class="malta-codex-card">
             <h3>Your Mission Tasks</h3>
@@ -478,11 +527,13 @@ export const ModalOverlay = {
   },
 
   showVictoryModal(params: {
+    missionId?: number;
     missionTitle: string;
     stars: number;
     starLabels: [string, string, string];
     starChecks: [boolean, boolean, boolean];
     unlockedCards: CodexCard[];
+    riddle?: MissionRiddle;
     analysis?: {
       elapsedSeconds: number;
       limestoneGathered: number;
@@ -542,6 +593,30 @@ export const ModalOverlay = {
         ? `<button class="malta-btn malta-btn-primary" id="btn-victory-map">Return to Archipelago</button>`
         : `<button class="malta-btn malta-btn-primary" id="btn-continue-mission">Continue Mission</button>`;
 
+    const alreadySolved =
+      params.missionId !== undefined && SaveManager.isRiddleSolved(params.missionId);
+    const riddleHtml = params.riddle
+      ? `
+        <div class="malta-codex-card" data-testid="historian-riddle-card" style="border-color:#38bdf8;">
+          <h3>🧠 Master Historian Bonus Riddle</h3>
+          <p style="margin-bottom:6px;"><strong>${params.riddle.question}</strong></p>
+          <div style="display:flex;flex-direction:column;gap:6px;" id="riddle-options">
+            ${params.riddle.options
+              .map(
+                (opt, idx) => `
+              <button type="button" class="malta-btn malta-btn-secondary" data-riddle-idx="${idx}" style="text-align:left;min-height:40px;padding:6px 10px;font-size:0.84rem;">
+                ${opt}
+              </button>`,
+              )
+              .join('')}
+          </div>
+          <p id="riddle-feedback" style="margin-top:6px;font-size:0.84rem;color:#fde047;">
+            ${alreadySolved ? `🌟 Solved! ${params.riddle.explanation}` : ''}
+          </p>
+        </div>
+      `
+      : '';
+
     const root = getModalRoot();
     root.innerHTML = `
       <div class="malta-backdrop" data-testid="victory-modal">
@@ -550,14 +625,39 @@ export const ModalOverlay = {
           ${subtitleHtml}
           <div class="malta-star-row">${'⭐'.repeat(params.stars)}${'☆'.repeat(3 - params.stars)}</div>
           ${starsHtml}
+          ${riddleHtml}
           ${analysisHtml}
           ${codexHtml}
-          <div class="malta-btn-row">
+          <div class="malta-btn-row" style="position:sticky;bottom:0;background:#102a40;padding-top:8px;z-index:2;">
             ${actionButtonHtml}
           </div>
         </div>
       </div>
     `;
+
+    if (params.riddle) {
+      const riddleRef = params.riddle;
+      const feedbackEl = document.getElementById('riddle-feedback');
+      document.getElementById('riddle-options')?.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-riddle-idx]');
+        if (!btn || !feedbackEl) return;
+        const idx = Number(btn.dataset.riddleIdx);
+        if (idx === riddleRef.correctIndex) {
+          FeedbackManager.play('victory');
+          if (params.missionId !== undefined) {
+            SaveManager.markRiddleSolved(params.missionId);
+          }
+          SaveManager.unlockBadge('historian_scholar');
+          btn.className = 'malta-btn malta-btn-primary';
+          feedbackEl.style.color = '#4ade80';
+          feedbackEl.textContent = `🌟 Prosit! +1 Relic Stamp — ${riddleRef.explanation}`;
+        } else {
+          FeedbackManager.play('tap');
+          feedbackEl.style.color = '#fde047';
+          feedbackEl.textContent = 'Almost! Try the other historical clue!';
+        }
+      });
+    }
 
     document.getElementById('btn-victory-map')?.addEventListener('click', () => {
       FeedbackManager.play('tap');

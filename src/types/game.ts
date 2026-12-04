@@ -4,6 +4,8 @@ export type ResourceType = 'limestone' | 'provisions' | 'timber';
 
 export type DifficultyMode = 'explorer' | 'commander';
 
+export type LanguageCode = 'en' | 'mt';
+
 export type TileKind = 'grass' | 'sand' | 'cliff' | 'water' | 'temple_pad' | 'plateau';
 
 export type UnitKind = 'builder' | 'luzzu' | 'militia' | 'raider' | 'convoy';
@@ -13,10 +15,11 @@ export type BuildingKind =
   | 'pastizzerija'
   | 'rubble_wall'
   | 'torri'
+  | 'bir'
   | 'megalith_temple'
   | 'melite_citadel';
 
-export type ResourceNodeKind = 'quarry' | 'olive_tree' | 'fish_shoal' | 'survivor_raft';
+export type ResourceNodeKind = 'quarry' | 'olive_tree' | 'fish_shoal' | 'survivor_raft' | 'salini';
 
 export interface ResourceCost {
   limestone: number;
@@ -38,10 +41,24 @@ export interface CodexCard {
   siteTag: string;
   summary: string;
   didYouKnow: string;
+  visitPrompt?: string;
+}
+
+export interface MissionRiddle {
+  question: string;
+  options: [string, string];
+  correctIndex: 0 | 1;
+  explanation: string;
+}
+
+export interface MissionVocabChip {
+  mt: string;
+  en: string;
 }
 
 export interface MissionMetadata {
   id: number;
+  chapterNumber?: number;
   title: string;
   era: string;
   location: string;
@@ -51,6 +68,8 @@ export interface MissionMetadata {
   guideName?: string;
   guideGreeting?: string;
   guidePortrait?: string;
+  vocab?: MissionVocabChip[];
+  riddle?: MissionRiddle;
   starLabels: [string, string, string];
   codexIds: string[];
 }
@@ -116,10 +135,13 @@ export interface DailyQuestState {
 export interface CampaignSaveData {
   version: number;
   difficulty: DifficultyMode;
+  language?: LanguageCode;
   muted: boolean;
   starsByMission: Record<number, number>;
   unlockedCodexIds: string[];
   unlockedBadgeIds: string[];
+  visitedSiteIds?: string[];
+  solvedRiddleMissionIds?: number[];
   dailyQuest: DailyQuestState | null;
   activeMission: ActiveMissionSnapshot | null;
 }

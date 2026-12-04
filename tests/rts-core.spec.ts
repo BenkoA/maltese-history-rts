@@ -1042,4 +1042,143 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
 
     expect(consoleErrors).toEqual([]);
   });
+
+  test('Maltese curriculum upgrades: chronological Ch. 1–8 pins, EN/MT toggle, Bir cistern, Salini, Relic Riddle & Family Passport', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // 1. Verify chronological Chapter 1..8 pin labels on ArchipelagoMapScene
+    const pinLabels = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const mapScene = game.scene.getScene('ArchipelagoMapScene');
+      return [1, 2, 6, 7, 3, 8, 4, 5].map(
+        (id) => mapScene.children.getByName(`mission-pin-${id}`)?.text as string,
+      );
+    });
+    expect(pinLabels).toEqual(['1', '2', '3', '4', '🔒5', '6', '🔒7', '🔒8']);
+
+    // 2. Toggle Bilingual Malti / English button (844 - 392, 26) and wait 1 frame for scene restart
+    await page.touchscreen.tap(844 - 392, 26);
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const scene = game?.scene.getScene('ArchipelagoMapScene');
+      return scene?.difficultyBtnText?.text === 'Esploratur';
+    });
+    // Toggle back to English
+    await page.touchscreen.tap(844 - 392, 26);
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const scene = game?.scene.getScene('ArchipelagoMapScene');
+      return scene?.difficultyBtnText?.text === 'Explorer';
+    });
+
+    // 3. Open Ch. 1 (3600 BC) briefing -> verify Kliem Malti vocab strip & prehistoric camp sprite
+    await page.touchscreen.tap(844 * 0.62, 390 * 0.72);
+    const vocabStrip = page.getByTestId('maltese-vocab-strip');
+    await expect(vocabStrip).toBeVisible();
+    await expect(vocabStrip).toContainText('Ġebla tal-Franka');
+    await expect(vocabStrip).toContainText('Rombli');
+    await page.locator('#btn-start-mission').click();
+
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('BattleScene'));
+    });
+
+    const m1CampKey = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const camp = game.scene.getScene('BattleScene').buildings.find((b: any) => b.kind === 'camp');
+      return camp?.sprite?.texture?.key as string;
+    });
+    expect(m1CampKey).toBe('tex_prehistoric_camp');
+
+    // 4. Switch to Ch. 4 (missionId: 7, 870 AD Gozo) -> verify Salini salt pans & Bir +50% harvest boost
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').scene.start('BattleScene', { missionId: 7, resume: false });
+    });
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 7);
+    });
+
+    const birAndSalini = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const salini = battle.nodes.find((n: any) => n.kind === 'salini');
+      const quarry = battle.nodes.find((n: any) => n.id === 'm7_quarry_1');
+      const builder = battle.units.find((u: any) => u.kind === 'builder');
+      // Place completed Bir right beside m7_quarry_1 and gather once
+      battle.spawnBuilding('test_bir', 'bir', quarry.tx + 1, quarry.ty, 100);
+      battle.selectOnlyUnit(builder.id);
+      battle.orderSelectedToNode(quarry);
+      return {
+        hasSalini: Boolean(salini),
+        saliniLabel: salini?.remainingLabel?.text as string,
+        initialQuarry: quarry.remaining as number,
+      };
+    });
+    expect(birAndSalini.hasSalini).toBe(true);
+    expect(birAndSalini.saliniLabel).toBe('240/240');
+
+    await page.waitForFunction(
+      (initial) => {
+        const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+        const q = game.scene.getScene('BattleScene').nodes.find((n: any) => n.id === 'm7_quarry_1');
+        return q && q.remaining < initial;
+      },
+      birAndSalini.initialQuarry,
+      { timeout: 10_000 },
+    );
+
+    const harvestedDelta = await page.evaluate((initial) => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const q = game.scene.getScene('BattleScene').nodes.find((n: any) => n.id === 'm7_quarry_1');
+      return initial - q.remaining;
+    }, birAndSalini.initialQuarry);
+    // Bir boosts gather yield from 8 to 12 (+50%)!
+    expect(harvestedDelta % 12).toBe(0);
+
+    // 5. Trigger Victory -> solve Master Historian Bonus Riddle -> verify +1 Relic Stamp!
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').triggerVictory();
+    });
+    const riddleCard = page.getByTestId('historian-riddle-card');
+    await expect(riddleCard).toBeVisible();
+    await page.locator('[data-riddle-idx="0"]').dispatchEvent('click');
+    await expect(page.locator('#riddle-feedback')).toContainText('Prosit! +1 Relic Stamp');
+    await page.locator('#btn-continue-mission').dispatchEvent('click');
+
+    // 6. Open Heritage Codex and stamp "I Visited Here!" on an unlocked card
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').scene.start('ArchipelagoMapScene');
+    });
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+    await page.touchscreen.tap(844 - 102, 26);
+    const codexModal = page.getByTestId('codex-modal');
+    await expect(codexModal).toBeVisible();
+    await expect(codexModal).toContainText('Family Explorer:');
+    await page.locator('[data-visit-card]').first().dispatchEvent('click');
+    await expect(page.locator('#passport-stamp-count')).toHaveText('1');
+    await page.locator('#btn-close-codex').dispatchEvent('click');
+
+    expect(consoleErrors).toEqual([]);
+  });
 });
