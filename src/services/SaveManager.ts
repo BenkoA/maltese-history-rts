@@ -15,6 +15,7 @@ function createDefaultSave(): CampaignSaveData {
     version: 1,
     difficulty: 'explorer',
     language: 'en',
+    easyRead: false,
     muted: false,
     starsByMission: {},
     unlockedCodexIds: [],
@@ -34,6 +35,7 @@ class SaveManagerService {
   constructor() {
     this.data = this.loadFromStorage();
     this.bindLifecycleAutoSave();
+    this.constructorApplyEasyRead();
   }
 
   private loadFromStorage(): CampaignSaveData {
@@ -45,6 +47,7 @@ class SaveManagerService {
         version: 1,
         difficulty: parsed.difficulty === 'commander' ? 'commander' : 'explorer',
         language: parsed.language === 'mt' ? 'mt' : 'en',
+        easyRead: Boolean(parsed.easyRead),
         muted: Boolean(parsed.muted),
         starsByMission: parsed.starsByMission ?? {},
         unlockedCodexIds: Array.isArray(parsed.unlockedCodexIds) ? parsed.unlockedCodexIds : [],
@@ -130,6 +133,23 @@ class SaveManagerService {
   public setLanguage(lang: LanguageCode): void {
     this.data.language = lang;
     this.persist();
+  }
+
+  public constructorApplyEasyRead(): void {
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('easy-read', Boolean(this.data.easyRead));
+    }
+  }
+
+  public isEasyRead(): boolean {
+    return Boolean(this.data.easyRead);
+  }
+
+  public toggleEasyRead(): boolean {
+    this.data.easyRead = !this.data.easyRead;
+    this.persist();
+    this.constructorApplyEasyRead();
+    return Boolean(this.data.easyRead);
   }
 
   public toggleLanguage(): LanguageCode {

@@ -146,3 +146,54 @@ body {
   font-size: 1.5rem;
   margin: 8px 0;
 }
+
+/* Young-reader & dyslexia-friendly Easy-Read accessibility mode */
+body.easy-read,
+body.easy-read .malta-modal,
+body.easy-read .malta-btn {
+  font-family: Verdana, Tahoma, 'Comic Sans MS', system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  word-spacing: 0.1em;
+}
+
+body.easy-read .malta-modal p,
+body.easy-read .malta-codex-card {
+  font-size: 0.98rem;
+  line-height: 1.62;
+}
+
+/* Printable 1-page Classroom Worksheet stylesheet */
+@media print {
+  #game-container,
+  .malta-btn-row {
+    display: none !important;
+  }
+  body,
+  #modal-root,
+  .malta-backdrop {
+    position: static !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+  }
+  .malta-modal {
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .malta-modal h2,
+  .malta-codex-card h3,
+  .malta-modal p {
+    color: #111827 !important;
+  }
+  .malta-codex-card {
+    border: 1px solid #9ca3af !important;
+    background: #f9fafb !important;
+    break-inside: avoid;
+  }
+}

@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
-import { BUILDING_COSTS, PASTIZZI_TARGET_BATCHES, UNIT_COSTS } from '../config/gameConfig';
+import {
+  BUILDING_COSTS,
+  getEraFoodConfig,
+  PASTIZZI_TARGET_BATCHES,
+  UNIT_COSTS,
+} from '../config/gameConfig';
 import { UI_STRINGS } from '../data/malteseLanguage';
 import { SaveManager } from '../services/SaveManager';
 import { FeedbackManager } from '../systems/FeedbackManager';
@@ -87,6 +92,7 @@ export class HudScene extends Phaser.Scene {
   private lastSelectedSignature = '';
   private edgeArrowContainer!: Phaser.GameObjects.Container;
   private bakeButtonText: Phaser.GameObjects.Text | null = null;
+  private buildFoodButtonText: Phaser.GameObjects.Text | null = null;
   private bottomButtonBounds: HudButtonBound[] = [];
   private missionInfoBtnBounds = { x: 0, y: 0, w: 44, h: 44 };
   private lastHudState: HudStatePayload | null = null;
@@ -267,7 +273,10 @@ export class HudScene extends Phaser.Scene {
     this.selectionTrayContainer = this.add.container(0, 0).setDepth(15);
     this.edgeArrowContainer = this.add.container(0, 0).setDepth(16);
 
-    const st = UI_STRINGS[SaveManager.getLanguage()];
+    const lang = SaveManager.getLanguage();
+    const st = UI_STRINGS[lang];
+    const foodCfg = getEraFoodConfig(this.lastHudState?.missionId ?? 1);
+    const bakeLabel = lang === 'mt' ? foodCfg.bakeBtnLabelMt : foodCfg.bakeBtnLabelEn;
     const specs: HudButtonSpec[] = [
       {
         id: 'selectAllBuilders',
@@ -277,14 +286,14 @@ export class HudScene extends Phaser.Scene {
       },
       {
         id: 'buildPastizzerija',
-        label: `Pastizzerija\n${BUILDING_COSTS.pastizzerija.limestone}🪨 ${BUILDING_COSTS.pastizzerija.timber}🪵`,
+        label: `${foodCfg.buildingName}\n${BUILDING_COSTS.pastizzerija.limestone}🪨 ${BUILDING_COSTS.pastizzerija.timber}🪵`,
         color: 0xb45309,
         action: 'buildPastizzerija',
       },
       {
         id: 'buildRubbleWall',
         label: `Ħajt tas-Sejjieħ\n${BUILDING_COSTS.rubble_wall.limestone}🪨`,
-        color: 0x57534e,
+        color: 0x575309,
         action: 'buildRubbleWall',
       },
       {
@@ -295,7 +304,7 @@ export class HudScene extends Phaser.Scene {
       },
       {
         id: 'bakePastizzi',
-        label: st.bake,
+        label: bakeLabel,
         color: 0x15803d,
         action: 'bakePastizzi',
       },
@@ -409,6 +418,8 @@ export class HudScene extends Phaser.Scene {
       .setDepth(12);
     if (id === 'bakePastizzi') {
       this.bakeButtonText = txt;
+    } else if (id === 'buildPastizzerija') {
+      this.buildFoodButtonText = txt;
     }
 
     this.bottomButtonBounds.push({
@@ -473,20 +484,30 @@ export class HudScene extends Phaser.Scene {
       const torri = state.torriBuilt ?? 0;
       const shelter = state.hasShelter ? '✅' : '⏳';
       this.objectiveText.setText(
-        `🧱 Ħajt tas-Sejjieħ: ${walls}/4   🗼 Torri: ${torri}/2   🥐 ${shelter}${auraTag}${paceTag}`,
+        `🧱 Ħajt tas-Sejjieħ: ${walls}/4   🗼 Torri: ${torri}/2   ${getEraFoodConfig(state.missionId).icon} ${shelter}${auraTag}${paceTag}`,
       );
     } else {
+      const foodCfg = getEraFoodConfig(1);
       this.objectiveText.setText(
-        `🏛️ Temple: ${Math.round(state.templeProgress)}%   🥐 Pastizzi: ${state.pastizziBaked}/${PASTIZZI_TARGET_BATCHES}${auraTag}${paceTag}`,
+        `🏛️ Temple: ${Math.round(state.templeProgress)}%   ${foodCfg.icon} ${foodCfg.foodName}: ${state.pastizziBaked}/${PASTIZZI_TARGET_BATCHES}${auraTag}${paceTag}`,
       );
     }
 
     this.pauseLabel.setText(state.paused ? '▶' : '⏸');
 
-    const st = UI_STRINGS[SaveManager.getLanguage()];
+    const lang = SaveManager.getLanguage();
+    const st = UI_STRINGS[lang];
+    const foodCfg = getEraFoodConfig(state.missionId ?? 1);
+    const bakeBase = lang === 'mt' ? foodCfg.bakeBtnLabelMt : foodCfg.bakeBtnLabelEn;
+    const foodBuildLabel = `${foodCfg.buildingName}\n${BUILDING_COSTS.pastizzerija.limestone}🪨 ${BUILDING_COSTS.pastizzerija.timber}🪵`;
+    if (this.buildFoodButtonText) {
+      this.buildFoodButtonText.setText(foodBuildLabel);
+      const bound = this.bottomButtonBounds.find((b) => b.id === 'buildPastizzerija');
+      if (bound) bound.label = foodBuildLabel;
+    }
     const cd = state.bakeCooldownSec ?? 0;
     if (this.bakeButtonText) {
-      this.bakeButtonText.setText(cd > 0 ? `${st.bake}\n(${cd}s)` : st.bake);
+      this.bakeButtonText.setText(cd > 0 ? `${bakeBase}\n(${cd}s)` : bakeBase);
     }
 
     if (state.statusBanner) {

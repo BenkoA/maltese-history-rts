@@ -1,5 +1,6 @@
 import { ATLAS_PORTRAIT_RECTS } from '../config/gameConfig';
-import { HERITAGE_CODEX } from '../data/codex';
+import { CAMPAIGN_MISSIONS, HERITAGE_CODEX } from '../data/codex';
+import { COLLEAGUE_PROOFREAD_ROWS } from '../data/malteseLanguage';
 import {
   getTodaysQuest,
   MALTESE_BADGES,
@@ -185,14 +186,16 @@ export const ModalOverlay = {
     onResume: () => void,
     onStartFresh: () => void,
   ): void {
+    const meta = CAMPAIGN_MISSIONS.find((m) => m.id === snapshot.missionId);
+    const chLabel = meta?.chapterNumber ?? snapshot.missionId;
     const root = getModalRoot();
     root.innerHTML = `
       <div class="malta-backdrop" data-testid="resume-modal">
         <div class="malta-modal">
-          <h2>Resume Saved Mission?</h2>
-          <p>You have an auto-saved game in <strong>Mission ${snapshot.missionId}</strong> (${Math.round(snapshot.templeProgress)}% Temple built, ${snapshot.resources.limestone} Limestone).</p>
+          <h2>Resume Saved Chapter?</h2>
+          <p>You have an auto-saved game in <strong>Chapter ${chLabel}</strong> (${Math.round(snapshot.templeProgress)}% progress, ${snapshot.resources.limestone} Limestone).</p>
           <div class="malta-btn-row">
-            <button class="malta-btn malta-btn-primary" id="btn-resume-mission">Resume Mission</button>
+            <button class="malta-btn malta-btn-primary" id="btn-resume-mission">Resume Chapter</button>
             <button class="malta-btn malta-btn-secondary" id="btn-fresh-mission">Start Fresh</button>
           </div>
         </div>
@@ -320,15 +323,25 @@ export const ModalOverlay = {
   showChoiceModal(params: {
     title: string;
     prompt: string;
+    historicalNote?: string;
     optionA: { label: string; onChoose: () => void };
     optionB: { label: string; onChoose: () => void };
   }): void {
+    const historyHtml = params.historicalNote
+      ? `
+        <div class="malta-codex-card" data-testid="what-really-happened" style="border-color:#38bdf8;background:rgba(14,165,233,0.14);">
+          <h3 style="margin-bottom:3px;">📜 What Really Happened?</h3>
+          <p style="margin:0;font-size:0.84rem;color:#e0f2fe;">${params.historicalNote}</p>
+        </div>
+      `
+      : '';
     const root = getModalRoot();
     root.innerHTML = `
       <div class="malta-backdrop" data-testid="choice-moment-modal">
         <div class="malta-modal">
           <h2>⚖️ ${params.title}</h2>
           <p>${params.prompt}</p>
+          ${historyHtml}
           <div class="malta-btn-row" style="flex-direction:column;">
             <button class="malta-btn malta-btn-primary" id="btn-choice-a">${params.optionA.label}</button>
             <button class="malta-btn malta-btn-secondary" id="btn-choice-b">${params.optionB.label}</button>
@@ -410,13 +423,19 @@ export const ModalOverlay = {
       ? `<div style="width:56px;height:56px;flex-shrink:0;border-radius:12px;border:2px solid #e6b84c;background-color:#0d2233;background-image:url('./assets/malta_atlas.png');background-size:${Math.round(1808 * scale)}px ${Math.round(715 * scale)}px;background-position:-${Math.round(portraitRect.x * scale)}px -${Math.round(portraitRect.y * scale)}px;"></div>`
       : '';
 
-    const storyCardHtml = mission.guideGreeting
+    const lang = SaveManager.getLanguage();
+    const displayGreeting =
+      lang === 'mt' && mission.guideGreetingMt ? mission.guideGreetingMt : mission.guideGreeting;
+    const displayTitle = lang === 'mt' && mission.titleMt ? mission.titleMt : mission.title;
+    const displayHook = lang === 'mt' && mission.shortHookMt ? mission.shortHookMt : mission.shortHook;
+
+    const storyCardHtml = displayGreeting
       ? `
         <div class="malta-codex-card" data-testid="story-intro-card" style="display:flex;align-items:center;gap:10px;background:rgba(230,184,76,0.14);">
           ${portraitHtml}
           <div>
             <h3 style="margin-bottom:2px;">🗣️ ${mission.guideName ?? 'Maltese Guide'}</h3>
-            <p style="margin:0;font-style:italic;color:#fff8e7;">“${mission.guideGreeting}”</p>
+            <p style="margin:0;font-style:italic;color:#fff8e7;">“${displayGreeting}”</p>
           </div>
         </div>
       `
@@ -469,11 +488,11 @@ export const ModalOverlay = {
     root.innerHTML = `
       <div class="malta-backdrop" data-testid="mission-briefing-modal">
         <div class="malta-modal">
-          <h2>${mission.title}</h2>
+          <h2>${displayTitle}</h2>
           <p style="color:#e6b84c;font-weight:700;margin-bottom:6px;">${mission.era} · ${mission.location}</p>
           ${storyCardHtml}
           ${vocabHtml}
-          <p>${mission.shortHook}</p>
+          <p>${displayHook}</p>
           <div class="malta-codex-card">
             <h3>Your Mission Tasks</h3>
             ${tasksHtml}
@@ -794,6 +813,79 @@ export const ModalOverlay = {
     });
 
     document.getElementById('btn-cancel-skirmish')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      this.close();
+    });
+  },
+
+  showSchoolAndMaltiHubModal(): void {
+    const easyRead = SaveManager.isEasyRead();
+    const worksheetHtml = CAMPAIGN_MISSIONS.map(
+      (m) => `
+        <div class="malta-codex-card">
+          <h3>${m.title} (${m.location})</h3>
+          <p style="margin-bottom:4px;"><strong>🇲🇹 Malti:</strong> ${m.titleMt ?? ''}</p>
+          <p style="margin-bottom:4px;"><strong>Key Words:</strong> ${(m.vocab ?? []).map((v) => `${v.mt} (${v.en})`).join(' · ')}</p>
+          <p style="margin:0;color:#fde68a;"><strong>Class Question:</strong> ${m.riddle?.question ?? ''}</p>
+        </div>
+      `,
+    ).join('');
+
+    const proofreadHtml = COLLEAGUE_PROOFREAD_ROWS.map(
+      (row) => `
+        <div style="padding:6px 0;border-bottom:1px solid rgba(230,184,76,0.2);font-size:0.84rem;">
+          <strong style="color:#e6b84c;">${row.context}:</strong>
+          <span style="color:#fff8e7;">${row.maltese}</span>
+          <span style="color:#94a3b8;"> — ${row.english}</span>
+        </div>
+      `,
+    ).join('');
+
+    const root = getModalRoot();
+    root.innerHTML = `
+      <div class="malta-backdrop" data-testid="school-hub-modal">
+        <div class="malta-modal" style="width:min(540px, 95vw);">
+          <h2>📚 Classroom, Accessibility & Malti Review Hub</h2>
+          <div class="malta-codex-card" style="border-color:#4ade80;">
+            <h3>👓 Young Reader / Dyslexia-Friendly Font</h3>
+            <p>Wider letter & word spacing for ages 7–9 and comfortable reading.</p>
+            <button type="button" class="malta-btn ${easyRead ? 'malta-btn-primary' : 'malta-btn-secondary'}" id="btn-toggle-easy-read" style="min-height:40px;padding:6px 12px;font-size:0.85rem;">
+              ${easyRead ? '✅ Easy-Read Font: ON' : 'Enable Easy-Read Font'}
+            </button>
+          </div>
+          <div class="malta-codex-card">
+            <h3>🇲🇹 Maltese Colleague Proofreading Sheet</h3>
+            <p style="font-size:0.82rem;color:#cbd5e1;">Share this list with Maltese colleagues/teachers to verify phrasing & dialect nuances:</p>
+            ${proofreadHtml}
+          </div>
+          <div class="malta-codex-card">
+            <h3>🖨️ Printable 8-Chapter Studji Soċjali Worksheet</h3>
+            <button type="button" class="malta-btn malta-btn-secondary" id="btn-print-worksheet" style="min-height:40px;padding:6px 12px;font-size:0.85rem;margin-bottom:8px;">
+              🖨️ Print / Save PDF Worksheet
+            </button>
+            ${worksheetHtml}
+          </div>
+          <div class="malta-btn-row" style="position:sticky;bottom:0;background:#102a40;padding-top:8px;z-index:2;">
+            <button class="malta-btn malta-btn-primary" id="btn-close-school-hub">Back to Archipelago</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-toggle-easy-read')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      const enabled = SaveManager.toggleEasyRead();
+      FeedbackManager.play('bell');
+      btn.className = enabled ? 'malta-btn malta-btn-primary' : 'malta-btn malta-btn-secondary';
+      btn.textContent = enabled ? '✅ Easy-Read Font: ON' : 'Enable Easy-Read Font';
+    });
+
+    document.getElementById('btn-print-worksheet')?.addEventListener('click', () => {
+      FeedbackManager.play('tap');
+      window.print();
+    });
+
+    document.getElementById('btn-close-school-hub')?.addEventListener('click', () => {
       FeedbackManager.play('tap');
       this.close();
     });

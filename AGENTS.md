@@ -52,14 +52,16 @@ This document defines the non-negotiable architectural, UX, cultural, and QA rul
   - Earning stars visually restores landmarks on the overworld map (Megalithic temples in Qrendi/Xagħra, Mdina's walls, Marsaxlokk *luzzu* boats, Valletta's bastions, Grand Harbour beacons) alongside a visible relic counter (`X / 25 Maltese Relics Found`).
 - **Authentic Resources (`src/systems/EconomySystem.ts`):**
   - `limestone`: Honey-gold Globigerina limestone (*Ġebla tal-Franka*) mined from open quarries (*barrieri*).
-  - `provisions`: **Pastizzi** (baked at a *Pastizzerija*), *Ħobż biż-Żejt*, olives, and fish.
+  - `provisions`: Era-authentic Maltese foods (prehistoric *Ħobż tax-Xgħir*, classical *Żejt u Għasel*, medieval/Knights UNESCO *Ftira*, and modern *Pastizzi*), coastal salt (*Salini*), olives, and fish.
   - `timber`: Scarce wood gathered from carob/olive trees or coastal trade.
 - **Iconic Maltese Mechanics & Canonical Terminology:**
   - Use **one consistent Maltese term** for every object/structure across all UI surfaces (bottom HUD, radial menus, mission objectives, banners, and briefings—never mix synonyms like `Rubble Wall` / `Bastion` / `Terraces`):
-    - `Pastizzerija`: Dual-purpose bakery—passively/on-tap bakes `Pastizzi` (adds `provisions`, increments the 3-star bake counter) and triggers a 15-second `+40%` movement/gather speed aura for nearby units.
-    - `Luzzu`: Brightly painted traditional boat (yellow, red, blue, green) with the **Eye of Horus (*Għajn*)** on the bow for coastal fishing, rescue, and clearing fog of war.
-    - `Ħajt tas-Sejjieħ`: Dry-stone rubble walls that slow enemy movement and protect quarries/temples (always labeled **`Ħajt tas-Sejjieħ`** in HUD, radial menus, and mission tasks).
-    - `Torri`: Coastal watchtowers (De Redin / Wignacourt style) that reveal wide coastal fog of war and fire warning beacons.
+    - **Era-Authentic Maltese Kitchens (`getEraFoodConfig(missionId)`):**
+      - `Kenur` (*Ħobż tax-Xgħir* barley bread in 3600 BC), `Forn Antiku` (*Żejt u Għasel* olive oil & honey in 218 BC–60 AD), `Forn tal-Ftira` (UNESCO *Ftira* sourdough in c. 1050–1566 AD), and `Pastizzerija` (*Pastizzi* in 1798–1942 & Skirmish)—each passively/on-tap produces `provisions` and triggers a 15-second `+40%` movement/gather speed aura.
+    - `Luzzu`: Brightly painted traditional boat (yellow, red, blue, green) with the **Eye of Horus/Osiris (*Għajn*)** on the bow for coastal fishing, rescue, and clearing fog of war.
+    - `Ħajt tas-Sejjieħ`: Dry-stone rubble walls protected under Maltese heritage law that slow enemy movement and protect quarries/temples (always labeled **`Ħajt tas-Sejjieħ`** in HUD, radial menus, and mission tasks).
+    - `Torri`: Coastal watchtowers (De Redin / Wignacourt style) that link rooftop signal fires along the coast, reveal wide coastal fog of war, and rally defenders.
+    - `Bir` & `Salini`: Rock-cut rainwater cisterns (*Bir*) and coastal limestone salt pans (*Salini*).
 - **3-Star Mastery & Heritage Codex:**
   - Every mission has 3 distinct mastery stars to encourage waiting-room replayability.
   - Concise 2-sentence kid-friendly **Heritage Codex** cards unlock dynamically when players build or discover Maltese icons.

@@ -119,7 +119,7 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       const battle = game.scene.getScene('BattleScene');
       return battle.touchController.radialContainer?.getData('labels') ?? [];
     });
-    expect(builderRadialLabels).toContain('Bakery\n40🪨 25🪵');
+    expect(builderRadialLabels).toContain('Kenur\n40🪨 25🪵');
     expect(builderRadialLabels).toContain('Temple\n10🪨/step');
 
     await page.touchscreen.tap(coords.quarryScreen.x, coords.quarryScreen.y);
@@ -654,7 +654,7 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     });
     await page.touchscreen.tap(844 * 0.29, 390 * 0.24);
     await expect(page.getByTestId('mission-briefing-modal')).toContainText(
-      '870 AD: Arab-Era Farming & Irrigation',
+      'c. 1050 AD: The Resettlement of Malta',
     );
     await page.locator('#btn-start-mission').click();
     await page.waitForFunction(() => {
@@ -859,7 +859,7 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
       };
     });
 
-    expect(hudLabels.buttons.some((l: string) => l.includes('Pastizzerija'))).toBe(true);
+    expect(hudLabels.buttons.some((l: string) => l.includes('Forn tal-Ftira'))).toBe(true);
     expect(hudLabels.buttons.some((l: string) => l.includes('Ħajt tas-Sejjieħ'))).toBe(true);
     expect(hudLabels.buttons.some((l: string) => l.includes('+Luzzu'))).toBe(true);
     expect(hudLabels.buttons.join(' ')).not.toMatch(/Rubble Wall|Bastion|Terrace/i);
@@ -886,7 +886,7 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     await page.touchscreen.tap(844 * 0.56, 390 * 0.58);
     const storyCard = page.getByTestId('story-intro-card');
     await expect(storyCard).toBeVisible();
-    await expect(storyCard).toContainText('Defender Hannu');
+    await expect(storyCard).toContainText('Councilor Hannu');
     await page.locator('#btn-start-mission').click();
 
     await page.waitForFunction(() => {
@@ -1178,6 +1178,113 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
     await page.locator('[data-visit-card]').first().dispatchEvent('click');
     await expect(page.locator('#passport-stamp-count')).toHaveText('1');
     await page.locator('#btn-close-codex').dispatchEvent('click');
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('Era-authentic kitchens, Mnajdra Equinox, 1942 Xelter, What-Really-Happened, Etymology, Time-Lens & School Hub', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // 1. Tap School & Malti Colleague Review Hub (844 - 468, 26) -> toggle Easy-Read font
+    await page.touchscreen.tap(844 - 468, 26);
+    const schoolModal = page.getByTestId('school-hub-modal');
+    await expect(schoolModal).toBeVisible();
+    await expect(schoolModal).toContainText('Maltese Colleague Proofreading Sheet');
+    await expect(schoolModal).toContainText('Il-Belt is-Siekta');
+    await page.locator('#btn-toggle-easy-read').dispatchEvent('click');
+    const hasEasyReadClass = await page.evaluate(() => document.body.classList.contains('easy-read'));
+    expect(hasEasyReadClass).toBe(true);
+    await page.locator('#btn-close-school-hub').dispatchEvent('click');
+    await expect(schoolModal).toHaveCount(0);
+
+    // 2. Tap Place-Name Etymology Pin (Birżebbuġa at 0.70 * 844, 0.81 * 390) & Time-Lens toggle
+    await page.touchscreen.tap(844 * 0.7, 390 * 0.81);
+    const toastText = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('ArchipelagoMapScene').mapToastText.text as string;
+    });
+    expect(toastText).toContain('Birżebbuġa');
+    expect(toastText).toContain('Bir (Water Well)');
+
+    await page.touchscreen.tap(844 - 552, 26);
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('ArchipelagoMapScene')?.timeLens === 'ancient';
+    });
+
+    // 3. Launch Ch. 1 (3600 BC) -> verify Kenur HUD button, Mnajdra Equinox alignment & What-Really-Happened choice card
+    await page.touchscreen.tap(844 * 0.62, 390 * 0.72);
+    await page.locator('#btn-start-mission').click();
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('BattleScene'));
+    });
+
+    const equinoxCheck = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const hud = game.scene.getScene('HudScene');
+      const temple = battle.buildings.find((b: any) => b.kind === 'megalith_temple');
+      const before = temple.progress;
+      const aligned = battle.alignEquinoxTemple(temple);
+      return {
+        aligned,
+        before,
+        after: temple.progress,
+        hudButtons: hud.getBottomButtonBounds().map((b: any) => b.label as string),
+      };
+    });
+    expect(equinoxCheck.aligned).toBe(true);
+    expect(equinoxCheck.after).toBe(equinoxCheck.before + 15);
+    expect(equinoxCheck.hudButtons.some((l: string) => l.includes('Kenur'))).toBe(true);
+
+    // Trigger Choice Moment & verify "What Really Happened?" historical card
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').triggerChoiceMoment();
+    });
+    await expect(page.getByTestId('what-really-happened')).toContainText('Ġaħan');
+    await page.locator('#btn-choice-a').dispatchEvent('click');
+
+    // 4. Switch to Mission 5 (1942 Operation Pedestal) -> verify Pastizzerija HUD & rock-cut Xelter activation
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').scene.start('BattleScene', { missionId: 5, resume: false });
+    });
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 5);
+    });
+    const xelterResult = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const hud = game.scene.getScene('HudScene');
+      const beforeFood = battle.economy.getResources().provisions;
+      const ok = battle.activateMission5Xelter();
+      const afterFood = battle.economy.getResources().provisions;
+      return {
+        ok,
+        beforeFood,
+        afterFood,
+        hudButtons: hud.getBottomButtonBounds().map((b: any) => b.label as string),
+      };
+    });
+    expect(xelterResult.ok).toBe(true);
+    expect(xelterResult.afterFood).toBe(xelterResult.beforeFood + 15);
+    expect(xelterResult.hudButtons.some((l: string) => l.includes('Pastizzerija'))).toBe(true);
 
     expect(consoleErrors).toEqual([]);
   });

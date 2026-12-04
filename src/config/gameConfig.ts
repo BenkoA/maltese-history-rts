@@ -120,28 +120,78 @@ export function getMissionSpriteTheme(missionId: number, eraOverride?: number): 
   }
 }
 
+export interface EraFoodConfig {
+  buildingName: string;
+  foodName: string;
+  bakeBtnLabelEn: string;
+  bakeBtnLabelMt: string;
+  icon: string;
+  codexId: string;
+}
+
+export function getEraFoodConfig(missionId = 1): EraFoodConfig {
+  if (missionId === 1) {
+    return {
+      buildingName: 'Kenur',
+      foodName: 'Ħobż tax-Xgħir',
+      bakeBtnLabelEn: '🫓 Bake',
+      bakeBtnLabelMt: '🫓 Aħmi',
+      icon: '🫓',
+      codexId: 'ghar_dalam_cart_ruts',
+    };
+  }
+  if (missionId === 2 || missionId === 6) {
+    return {
+      buildingName: 'Forn Antiku',
+      foodName: 'Żejt u Għasel',
+      bakeBtnLabelEn: '🍯 Press',
+      bakeBtnLabelMt: '🍯 Agħsar',
+      icon: '🍯',
+      codexId: 'melite_honey',
+    };
+  }
+  if (missionId === 7 || missionId === 3 || missionId === 8) {
+    return {
+      buildingName: 'Forn tal-Ftira',
+      foodName: 'Ftira',
+      bakeBtnLabelEn: '🫓 Ftira',
+      bakeBtnLabelMt: '🫓 Aħmi Ftira',
+      icon: '🫓',
+      codexId: 'ftira_unesco',
+    };
+  }
+  return {
+    buildingName: 'Pastizzerija',
+    foodName: 'Pastizzi',
+    bakeBtnLabelEn: '🥐 Bake',
+    bakeBtnLabelMt: '🥐 Aħmi',
+    icon: '🥐',
+    codexId: 'pastizzi',
+  };
+}
+
 export const MISSION_LANDMARKS: Record<number, Array<{ tx: number; ty: number; label: string }>> = {
   1: [
-    { tx: 14, ty: 3.6, label: '🏛️ Ħaġar Qim Temple Pad' },
+    { tx: 14, ty: 3.6, label: '🏛️ Mnajdra & Ħaġar Qim Equinox Pad' },
     { tx: 9.5, ty: 6.2, label: '⚪ Rombli (Stone Rollers) Path' },
-    { tx: 4, ty: 5.8, label: '🔥 Skorba Masons’ Hearth' },
+    { tx: 4, ty: 5.8, label: '🔥 Skorba Kenur Hearth' },
   ],
   2: [
-    { tx: 7, ty: 3.5, label: '🏰 L-Imdina (Melite Ridge +35% 🛡️)' },
-    { tx: 16.5, ty: 10.8, label: '⚓ Roman Landing Shore' },
+    { tx: 7, ty: 3.5, label: '🏰 Melite Ridge (+35% 🛡️)' },
+    { tx: 16.5, ty: 10.8, label: '⚓ Roman Fleet Anchorage' },
   ],
   6: [
     { tx: 18, ty: 3.5, label: '🪨 Il-Gżejjer ta’ San Pawl (Selmunett)' },
     { tx: 7, ty: 5.6, label: '🔥 San Pawl il-Baħar Bonfire Shore' },
   ],
   7: [
-    { tx: 8.5, ty: 3.2, label: '🌿 Wied tal-Għawdex & Sienja Terrace' },
+    { tx: 8.5, ty: 3.2, label: '🌿 c. 1050 Sienja & Terraced Valley' },
     { tx: 14, ty: 11.1, label: '🧂 Is-Salini ta’ Xwejni (Salt Pans)' },
   ],
   3: [
     { tx: 6, ty: 5.6, label: '🏰 Il-Birgu & Sant’Anġlu' },
     { tx: 13.5, ty: 4.5, label: '🛡️ Forti Sant’Iermu' },
-    { tx: 10, ty: 8.1, label: '⛓️ Grand Harbour Iron Chain' },
+    { tx: 10, ty: 8.1, label: '⛓️ Grand Harbour Iron Chain & Swimmers' },
   ],
   8: [
     { tx: 9.5, ty: 5.4, label: '📐 Għolja Xebb ir-Ras (Il-Belt Valletta)' },
@@ -150,11 +200,12 @@ export const MISSION_LANDMARKS: Record<number, Array<{ tx: number; ty: number; l
   ],
   4: [
     { tx: 6, ty: 4.6, label: '🏰 L-Imdina National Congress' },
-    { tx: 13.5, ty: 6, label: '🧱 Tas-Samra Blockade Ridge' },
+    { tx: 13.5, ty: 6, label: '🧱 Tas-Samra Blockade Battery' },
+    { tx: 19.5, ty: 5.2, label: '🚪 Besieged Valletta Gate (French Sortie)' },
   ],
   5: [
     { tx: 19.5, ty: 5.5, label: '⚓ Il-Port il-Kbir Breakwater' },
-    { tx: 8, ty: 3.6, label: '🪨 Limestone Xelters & Spotters' },
+    { tx: 11, ty: 5.2, label: '🚨 Rock-Cut Xelter & Victory Kitchen' },
     { tx: 10, ty: 10.2, label: '🚢 Santa Marija Convoy Channel' },
   ],
   99: [

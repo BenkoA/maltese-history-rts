@@ -60,13 +60,16 @@ export interface MissionMetadata {
   id: number;
   chapterNumber?: number;
   title: string;
+  titleMt?: string;
   era: string;
   location: string;
   isFree: boolean;
   mapPin: { xRatio: number; yRatio: number; island: 'malta' | 'gozo' | 'comino' };
   shortHook: string;
+  shortHookMt?: string;
   guideName?: string;
   guideGreeting?: string;
+  guideGreetingMt?: string;
   guidePortrait?: string;
   vocab?: MissionVocabChip[];
   riddle?: MissionRiddle;
@@ -136,6 +139,7 @@ export interface CampaignSaveData {
   version: number;
   difficulty: DifficultyMode;
   language?: LanguageCode;
+  easyRead?: boolean;
   muted: boolean;
   starsByMission: Record<number, number>;
   unlockedCodexIds: string[];

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   BUILDING_COSTS,
   FRAME_KEYS,
+  getEraFoodConfig,
   getMissionSpriteTheme,
   MIN_TOUCH_HITBOX,
   MISSION_LANDMARKS,
@@ -187,6 +188,8 @@ export class BattleScene extends Phaser.Scene {
   private convoyTimerMs = 0;
   private birRefreshTimerMs = 0;
   private calloutCounter = 0;
+  private equinoxAligned = false;
+  private xelterCooldownMs = 0;
   private revealedTiles = new Set<string>();
   private statusBanner = '';
   private bannerTimerMs = 0;
@@ -235,6 +238,8 @@ export class BattleScene extends Phaser.Scene {
     this.torriAttackTimerMs = 0;
     this.bakeCooldownMs = 0;
     this.convoyTimerMs = 0;
+    this.equinoxAligned = false;
+    this.xelterCooldownMs = 0;
     this.choiceShown = false;
     this.survivorsRescued = 0;
     this.stats = resumeSnapshot?.stats
@@ -655,6 +660,14 @@ export class BattleScene extends Phaser.Scene {
     }
     this.spawnBuilding('camp_1', 'camp', MISSION4_CAMP_TILE.tx, MISSION4_CAMP_TILE.ty, 100, 200);
     this.spawnBuilding('m4_torri_1', 'torri', 10, 6, 100);
+    // Decorative besieged Valletta fortress gate on the eastern perimeter (French sorties emerge here!)
+    const gatePos = this.tileToWorld(20, 6);
+    const gateTex = resolveSpriteTexture(this, 'valletta_bastion_01', 'tex_melite_citadel');
+    this.add
+      .image(gatePos.x, gatePos.y, gateTex.key, gateTex.frame)
+      .setDisplaySize(58, 58)
+      .setTint(0xcbd5e1)
+      .setDepth(19);
     this.spawnUnit('builder_1', 'builder', MISSION4_CAMP_TILE.tx + 1, MISSION4_CAMP_TILE.ty);
     this.spawnUnit('builder_2', 'builder', MISSION4_CAMP_TILE.tx - 1, MISSION4_CAMP_TILE.ty);
     this.spawnUnit('guard_1', 'militia', MISSION4_CAMP_TILE.tx + 2, MISSION4_CAMP_TILE.ty + 1);
@@ -681,6 +694,7 @@ export class BattleScene extends Phaser.Scene {
       240,
     );
     this.spawnBuilding('m5_torri_1', 'torri', 9, 7, 100);
+    this.createMission5Xelter(11, 6);
     this.spawnUnit('builder_1', 'builder', MISSION5_CAMP_TILE.tx + 1, MISSION5_CAMP_TILE.ty);
     this.spawnUnit('builder_2', 'builder', MISSION5_CAMP_TILE.tx - 1, MISSION5_CAMP_TILE.ty);
     this.spawnUnit('guard_1', 'militia', 12, 7);
@@ -703,6 +717,56 @@ export class BattleScene extends Phaser.Scene {
       'water',
       true,
     );
+  }
+
+  private createMission5Xelter(tx: number, ty: number): void {
+    const pos = this.tileToWorld(tx, ty);
+    const shelterBg = this.add
+      .circle(pos.x, pos.y, 24, 0xd8be82, 0.96)
+      .setStrokeStyle(3, 0xf97316)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(24);
+    this.add
+      .text(pos.x, pos.y, '🚨', { fontSize: '18px' })
+      .setOrigin(0.5)
+      .setDepth(25);
+    this.add
+      .text(pos.x, pos.y + 24, 'Xelter', {
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fff8e7',
+        backgroundColor: 'rgba(13,37,56,0.85)',
+        padding: { x: 4, y: 1 },
+      })
+      .setOrigin(0.5)
+      .setDepth(25);
+    shelterBg.setName('mission5-xelter');
+    shelterBg.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      pointer.event.stopPropagation();
+      this.activateMission5Xelter(pos.x, pos.y);
+    });
+  }
+
+  public activateMission5Xelter(worldX?: number, worldY?: number): boolean {
+    if (this.xelterCooldownMs > 0) {
+      const s = Math.ceil(this.xelterCooldownMs / 1000);
+      FeedbackManager.play('locked');
+      this.showBanner(`Xelter crews regrouping (${s}s)`);
+      return false;
+    }
+    this.xelterCooldownMs = 12_000;
+    this.economy.add('provisions', 15);
+    const ohio = this.units.find((u) => u.kind === 'convoy');
+    if (ohio) {
+      ohio.hp = Math.min(ohio.maxHp, ohio.hp + 18);
+    }
+    FeedbackManager.play('bell');
+    const fx = worldX ?? 11 * TILE_SIZE + 24;
+    const fy = worldY ?? 6 * TILE_SIZE + 24;
+    this.spawnFloatingText(fx, fy - 20, '🛡️ Xelter Safe! +15🥐 +18 Hull', '#4ade80');
+    this.showBanner('Families safe in rock-cut Xelter! Victory Kitchen rations shared (+15🥐)!');
+    this.emitHudState();
+    return true;
   }
 
   private spawnInitialSkirmishEntities(): void {
@@ -1065,6 +1129,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (unit.kind === 'builder') {
       const bakeryCost = this.formatCostLabel(BUILDING_COSTS.pastizzerija);
+      const foodCfg = getEraFoodConfig(this.missionId);
       this.touchController.showRadialMenu(unit.sprite.x, unit.sprite.y, [
         {
           id: 'quarry',
@@ -1077,7 +1142,7 @@ export class BattleScene extends Phaser.Scene {
         },
         {
           id: 'pastizzerija',
-          label: `Bakery\n${bakeryCost}`,
+          label: `${foodCfg.buildingName}\n${bakeryCost}`,
           color: 0xb45309,
           onSelect: () => this.tryBuildStructure('pastizzerija'),
         },
@@ -1204,9 +1269,60 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+    if (building.kind === 'megalith_temple' && !this.equinoxAligned) {
+      this.touchController.showRadialMenu(building.sprite.x, building.sprite.y, [
+        {
+          id: 'raise_temple',
+          label: 'Raise\n10🪨/step',
+          color: 0x15803d,
+          onSelect: () => this.orderSelectedToBuilding(building),
+        },
+        {
+          id: 'align_equinox',
+          label: '☀️ Align\nEquinox',
+          color: 0xd97706,
+          onSelect: () => this.alignEquinoxTemple(building),
+        },
+      ]);
+      return;
+    }
+
     if (building.progress < 100 || building.hp < building.maxHp) {
       this.orderSelectedToBuilding(building);
     }
+  }
+
+  public alignEquinoxTemple(temple?: BuildingEntity): boolean {
+    const target = temple ?? this.buildings.find((b) => b.kind === 'megalith_temple');
+    if (!target || this.equinoxAligned) return false;
+    this.equinoxAligned = true;
+
+    // Golden Mnajdra Equinox sunrise beam illuminating the central apse
+    const beam = this.add.graphics().setDepth(27);
+    beam.lineStyle(8, 0xfef08a, 0.78);
+    beam.lineBetween(target.sprite.x + 180, target.sprite.y + 40, target.sprite.x, target.sprite.y);
+    beam.fillStyle(0xfacc15, 0.45);
+    beam.fillCircle(target.sprite.x, target.sprite.y, 28);
+    this.tweens.add({
+      targets: beam,
+      alpha: 0.18,
+      duration: 2400,
+      yoyo: true,
+      repeat: 2,
+    });
+
+    this.economy.add('limestone', 20);
+    target.progress = Math.min(100, target.progress + 15);
+    target.sprite.setAlpha(0.5 + (target.progress / 100) * 0.5);
+    target.label?.setText(`${Math.round(target.progress)}%`);
+    FeedbackManager.play('victory');
+    this.spawnFloatingText(target.sprite.x, target.sprite.y - 26, '☀️ Equinox Aligned! +15% +20🪨', '#fde047');
+    this.showBanner('☀️ Mnajdra Equinox sunrise aligned! +15% Temple & +20🪨!');
+    this.emitHudState();
+    if (target.progress >= 100) {
+      this.triggerVictory();
+    }
+    return true;
   }
 
   private handleWorldTap(worldX: number, worldY: number): void {
@@ -1403,9 +1519,10 @@ export class BattleScene extends Phaser.Scene {
       this.placementPointer = pointer;
     }
 
+    const foodCfg = getEraFoodConfig(this.missionId);
     const displayName =
       kind === 'pastizzerija'
-        ? 'Pastizzerija'
+        ? foodCfg.buildingName
         : kind === 'torri'
           ? 'Torri Watchtower'
           : kind === 'bir'
@@ -1477,9 +1594,10 @@ export class BattleScene extends Phaser.Scene {
       this.orderSelectedToBuilding(building);
     }
 
+    const foodCfg = getEraFoodConfig(this.missionId);
     const displayName =
       kind === 'pastizzerija'
-        ? 'Pastizzerija'
+        ? foodCfg.buildingName
         : kind === 'torri'
           ? 'Torri'
           : kind === 'bir'
@@ -1501,13 +1619,14 @@ export class BattleScene extends Phaser.Scene {
     FeedbackManager.vibrate(20);
 
     if (b.kind === 'pastizzerija') {
-      SaveManager.unlockCodexCard('pastizzi');
+      const foodCfg = getEraFoodConfig(this.missionId);
+      SaveManager.unlockCodexCard(foodCfg.codexId);
       this.economy.bakePastizziBatch();
       if (this.doctrine === 'fast_pastizzi') {
         this.economy.add('provisions', 10);
       }
       SaveManager.recordDailyProgress('pastizzi_baked', 1);
-      this.showBanner('Pastizzerija built! Pastizzi speed aura active!');
+      this.showBanner(`${foodCfg.buildingName} built! ${foodCfg.foodName} speed aura active!`);
     } else if (b.kind === 'rubble_wall') {
       SaveManager.unlockCodexCard('hajt_tas_sejjieh');
       SaveManager.recordDailyProgress('walls_built', 1);
@@ -1586,16 +1705,17 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private triggerPastizziBake(): void {
+    const foodCfg = getEraFoodConfig(this.missionId);
     const bakery = this.buildings.find((b) => b.kind === 'pastizzerija' && b.progress >= 100);
     if (!bakery) {
       FeedbackManager.play('locked');
-      this.showBanner('Build a Pastizzerija first!');
+      this.showBanner(`Build a ${foodCfg.buildingName} first!`);
       return;
     }
     if (this.bakeCooldownMs > 0) {
       const secs = Math.ceil(this.bakeCooldownMs / 1000);
       FeedbackManager.play('locked');
-      this.showBanner(`Oven warming! Ready in ${secs}s`);
+      this.showBanner(`Hearth warming! Ready in ${secs}s`);
       return;
     }
     this.bakeCooldownMs = PASTIZZI_BAKE_COOLDOWN_MS;
@@ -1606,10 +1726,17 @@ export class BattleScene extends Phaser.Scene {
     if (this.economy.getPastizziBaked() >= PASTIZZI_TARGET_BATCHES) {
       SaveManager.unlockBadge('master_baker');
     }
-    this.spawnFloatingText(bakery.sprite.x, bakery.sprite.y - 20, `+${25 + bonus} 🥐`, '#fde047');
+    this.spawnFloatingText(
+      bakery.sprite.x,
+      bakery.sprite.y - 20,
+      `+${25 + bonus} ${foodCfg.icon}`,
+      '#fde047',
+    );
     FeedbackManager.play('bakery');
     FeedbackManager.vibrate(15);
-    this.showBanner(`Fresh Pastizzi baked! (${this.economy.getPastizziBaked()}/${PASTIZZI_TARGET_BATCHES})`);
+    this.showBanner(
+      `Fresh ${foodCfg.foodName} ready! (${this.economy.getPastizziBaked()}/${PASTIZZI_TARGET_BATCHES})`,
+    );
     this.emitHudState();
     if (
       this.templeMilestoneShown &&
@@ -1849,6 +1976,9 @@ export class BattleScene extends Phaser.Scene {
     this.economy.update(simDelta);
     if (this.bakeCooldownMs > 0) {
       this.bakeCooldownMs = Math.max(0, this.bakeCooldownMs - simDelta);
+    }
+    if (this.xelterCooldownMs > 0) {
+      this.xelterCooldownMs = Math.max(0, this.xelterCooldownMs - simDelta);
     }
 
     // Passive Pastizzerija baking every 18 seconds
@@ -2741,42 +2871,47 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.missionId === 2) {
       ModalOverlay.showChoiceModal({
-        title: 'Melite Council Choice',
-        prompt: 'A Mediterranean storm is approaching! How should Melite prepare?',
+        title: 'Melite Council & Consul Sempronius (218 BC)',
+        prompt: 'Roman ships under Consul Ti. Sempronius Longus anchor offshore! How does Melite respond?',
+        historicalNote:
+          'In 218 BC, the Carthaginian garrison surrendered without devastating street battles, sparing Melite’s people and opening peaceful Mediterranean trade in honey, olive oil, and fine linen.',
         optionA: {
-          label: 'Warn coastal fishermen (+25🥐 & +15🪵)',
+          label: 'Negotiate peaceful treaty & share Melite honey (+25🥐 & +20🪨)',
           onChoose: () => {
             this.economy.add('provisions', 25);
-            this.economy.add('timber', 15);
+            this.economy.add('limestone', 20);
+            SaveManager.unlockCodexCard('melite_honey');
             this.paused = false;
-            this.showBanner('Fishermen safe! +25🥐 +15🪵');
+            this.showBanner('Peaceful treaty honoured! +25🥐 +20🪨');
           },
         },
         optionB: {
-          label: 'Reinforce Melite’s stone quarries (+35🪨)',
+          label: 'Reinforce Melite’s high limestone ridge (+35🪨)',
           onChoose: () => {
             this.economy.add('limestone', 35);
             this.paused = false;
-            this.showBanner('Quarries reinforced! +35🪨');
+            this.showBanner('Melite ridge reinforced! +35🪨');
           },
         },
       });
     } else if (this.missionId === 3) {
       ModalOverlay.showChoiceModal({
-        title: 'Grand Harbour War Council (1565)',
-        prompt: 'Fort St. Elmo signals across the water for urgent nighttime aid!',
+        title: 'Senglea Swimmers & Harbour Chain (1565)',
+        prompt: 'Enemy axes approach the wooden palisade and floating iron chain at Senglea Point!',
+        historicalNote:
+          'During the 1565 Great Siege, brave Maltese swimmers dove into Grand Harbour to defend the stake barrier and iron chain while women and children carried stones and baked Ftira on the walls.',
         optionA: {
-          label: 'Send Luzzu supply boats with Pastizzi (+30🥐 & +15🪵)',
+          label: 'Send Senglea swimmers & Luzzu Ftira boats (+30🥐 & +15🪵)',
           onChoose: () => {
             this.economy.add('provisions', 30);
             this.economy.add('timber', 15);
             SaveManager.unlockCodexCard('knights_st_john');
             this.paused = false;
-            this.showBanner('Harbour boats supplied! +30🥐 +15🪵');
+            this.showBanner('Harbour chain defended! +30🥐 +15🪵');
           },
         },
         optionB: {
-          label: 'Quarry limestone to reinforce Fort St. Elmo (+40🪨)',
+          label: 'Carry limestone blocks to repair Fort St. Elmo (+40🪨)',
           onChoose: () => {
             this.economy.add('limestone', 40);
             const stElmo = this.buildings.find((b) => b.kind === 'melite_citadel');
@@ -2788,33 +2923,37 @@ export class BattleScene extends Phaser.Scene {
       });
     } else if (this.missionId === 4) {
       ModalOverlay.showChoiceModal({
-        title: 'National Congress Dispatch (1798)',
-        prompt: 'Neighboring villages offer volunteers for the countryside Battaglioni!',
+        title: 'Valletta Blockade & Gozo’s Ċittadella (1798)',
+        prompt: 'French troops try a sortie from Valletta’s gate while Gozo signals from the Ċittadella!',
+        historicalNote:
+          'While Maltese Battaglioni held the French garrison trapped inside Valletta for two years, Archpriest Saverio Cassar liberated Gozo’s Ċittadella in October 1798.',
         optionA: {
-          label: 'Equip village Battaglioni (+30🥐 & +20🪵)',
+          label: 'Coordinate with Saverio Cassar & village Battaglioni (+30🥐 & +20🪵)',
           onChoose: () => {
             this.economy.add('provisions', 30);
             this.economy.add('timber', 20);
             SaveManager.unlockCodexCard('maltese_battaglioni');
             this.paused = false;
-            this.showBanner('Village Battaglioni rallied! +30🥐 +20🪵');
+            this.showBanner('Gozo & Malta united! +30🥐 +20🪵');
           },
         },
         optionB: {
-          label: 'Deliver cut stone for coastal Torri (+40🪨)',
+          label: 'Raise Tas-Samra stone blockade battery (+40🪨)',
           onChoose: () => {
             this.economy.add('limestone', 40);
             this.paused = false;
-            this.showBanner('Torri stone delivered! +40🪨');
+            this.showBanner('Tas-Samra stone delivered! +40🪨');
           },
         },
       });
     } else if (this.missionId === 5) {
       ModalOverlay.showChoiceModal({
-        title: 'Santa Marija Convoy Signal (1942)',
-        prompt: 'Tugs and Luzzu crews are heading out to steady SS Ohio in the channel!',
+        title: 'Air-Raid Sirens & Victory Kitchens (1942)',
+        prompt: 'Sirens echo across Grand Harbour as tugs lash alongside the damaged tanker SS Ohio!',
+        historicalNote:
+          'On 15 August 1942 (Santa Marija), Maltese tugboats and Allied destroyers guided SS Ohio past the breakwater while families sheltered in hand-carved limestone xelters and shared meals from Victory Kitchens.',
         optionA: {
-          label: 'Patch SS Ohio hull plates (+40 Hull HP & +20🪨)',
+          label: 'Send harbour tugs to patch SS Ohio (+40 Hull HP & +20🪨)',
           onChoose: () => {
             const ohio = this.units.find((u) => u.kind === 'convoy');
             if (ohio) ohio.hp = Math.min(ohio.maxHp, ohio.hp + 40);
@@ -2825,21 +2964,23 @@ export class BattleScene extends Phaser.Scene {
           },
         },
         optionB: {
-          label: 'Stock harbour kitchens & timber (+30🥐 & +25🪵)',
+          label: 'Open Victory Kitchens & expand rock Xelters (+30🥐 & +25🪵)',
           onChoose: () => {
             this.economy.add('provisions', 30);
             this.economy.add('timber', 25);
             this.paused = false;
-            this.showBanner('Harbour supplies ready! +30🥐 +25🪵');
+            this.showBanner('Victory Kitchens & Xelters stocked! +30🥐 +25🪵');
           },
         },
       });
     } else if (this.missionId === 6) {
       ModalOverlay.showChoiceModal({
-        title: 'Maltese Hospitality',
-        prompt: 'Shipwrecked travelers are cold on the beach. What do you share first?',
+        title: 'Hospitality at San Pawl il-Baħar (60 AD)',
+        prompt: '276 cold, shipwrecked travelers swim ashore in the Grigal rain. What comes first?',
+        historicalNote:
+          'In c. 60 AD, Maltese islanders welcomed every survivor off Selmunett reef around roaring beach bonfires and sheltered them through three winter months.',
         optionA: {
-          label: 'Share warm Pastizzi & cloaks (+20🥐 & +15🪨)',
+          label: 'Share warm Żejt u Għasel & dry cloaks (+20🥐 & +15🪨)',
           onChoose: () => {
             this.economy.add('provisions', 20);
             this.economy.add('limestone', 15);
@@ -2848,42 +2989,46 @@ export class BattleScene extends Phaser.Scene {
           },
         },
         optionB: {
-          label: 'Gather extra firewood for campfires (+25🪵)',
+          label: 'Gather carob firewood for beach bonfires (+25🪵)',
           onChoose: () => {
             this.economy.add('timber', 25);
             this.paused = false;
-            this.showBanner('Campfires lit! +25🪵');
+            this.showBanner('Bonfires blazing! +25🪵');
           },
         },
       });
     } else if (this.missionId === 7) {
       ModalOverlay.showChoiceModal({
-        title: 'Water & Language Exchange',
-        prompt: 'Villagers are building stone irrigation channels. How should they organize?',
+        title: 'Resettlement of Malta & Gozo (c. 1050 AD)',
+        prompt: 'New farming families arrive from Sicily to revive the quiet valleys. What do you dig first?',
+        historicalNote:
+          'After 870 AD left Malta sparsely populated, the c. 1048–1049 resettlement brought Siculo-Arabic speech (the ancestor of Il-Malti), bir/sienja water systems, cotton, and citrus groves.',
         optionA: {
-          label: 'Dig shared garden channels (+30🥐)',
+          label: 'Carve shared Bir cisterns & Sienja channels (+30🥐)',
           onChoose: () => {
             this.economy.add('provisions', 30);
             SaveManager.unlockCodexCard('maltese_language');
             this.paused = false;
-            this.showBanner('Gardens flourishing! +30🥐');
+            this.showBanner('Sienja channels flowing! +30🥐');
           },
         },
         optionB: {
-          label: 'Quarry extra terrace stones (+35🪨)',
+          label: 'Cut limestone for Ħajt tas-Sejjieħ terraces (+35🪨)',
           onChoose: () => {
             this.economy.add('limestone', 35);
             this.paused = false;
-            this.showBanner('Terrace stones ready! +35🪨');
+            this.showBanner('Ħajt tas-Sejjieħ stone ready! +35🪨');
           },
         },
       });
     } else if (this.missionId === 8) {
       ModalOverlay.showChoiceModal({
-        title: 'Valletta City Charter',
-        prompt: 'While laying out Valletta’s grid streets, what civic project comes first?',
+        title: 'Valletta City Charter (1566)',
+        prompt: 'Ġlormu Cassar is planning Valletta’s streets and underground bjar. Which project leads?',
+        historicalNote:
+          'Every house in Valletta had to dig an underground rainwater bir before rising above ground, and the Sacra Infermeria became one of Europe’s finest hospitals.',
         optionA: {
-          label: 'Fund the Sacra Infermeria Hospital (+25🥐 & +20🪨)',
+          label: 'Build the Sacra Infermeria & Forn tal-Ftira (+25🥐 & +20🪨)',
           onChoose: () => {
             this.economy.add('provisions', 25);
             this.economy.add('limestone', 20);
@@ -2893,33 +3038,35 @@ export class BattleScene extends Phaser.Scene {
           },
         },
         optionB: {
-          label: 'Train stone-mason craft guilds (+40🪨)',
+          label: 'Organize Maltese stone-mason guilds (+40🪨)',
           onChoose: () => {
             this.economy.add('limestone', 40);
             SaveManager.unlockCodexCard('maltese_crafts_guilds');
             this.paused = false;
-            this.showBanner('Craft guilds organized! +40🪨');
+            this.showBanner('Maltese mason guilds ready! +40🪨');
           },
         },
       });
     } else {
       ModalOverlay.showChoiceModal({
-        title: 'Temple Builders’ Choice',
-        prompt: 'Passing villagers ask to share a fresh batch of Pastizzi!',
+        title: 'Ġaħan & The Temple Doorway (3600 BC)',
+        prompt: 'Silly folk hero Ġaħan offers to carry the temple doorway on his back so nobody steals it! What do you suggest instead?',
+        historicalNote:
+          'Ġaħan is Malta’s beloved folk trickster who once pulled his house door off its hinges to guard it! Real temple builders carved giant trilithon doorways aligned with the Equinox sunrise at Mnajdra.',
         optionA: {
-          label: 'Share Pastizzi with neighbors (+20🪨 goodwill)',
+          label: 'Laugh with Ġaħan & set the doorway for the Equinox sun (+25🪨)',
           onChoose: () => {
-            this.economy.add('limestone', 20);
+            this.economy.add('limestone', 25);
             this.paused = false;
-            this.showBanner('Neighbors helped quarry stone! +20🪨');
+            this.showBanner('Ġaħan cheered the masons! +25🪨 (Tap Temple to Align Equinox!)');
           },
         },
         optionB: {
-          label: 'Save extra provisions for your camp (+30🥐)',
+          label: 'Bake warm Ħobż tax-Xgħir barley bread for everyone (+30🥐)',
           onChoose: () => {
             this.economy.add('provisions', 30);
             this.paused = false;
-            this.showBanner('Camp provisions stocked! +30🥐');
+            this.showBanner('Warm barley bread shared! +30🥐');
           },
         },
       });

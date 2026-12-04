@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CAMPAIGN_MISSIONS } from '../data/codex';
-import { UI_STRINGS } from '../data/malteseLanguage';
+import { MALTA_ETYMOLOGY_PINS, UI_STRINGS } from '../data/malteseLanguage';
 import { SKIRMISH_MISSION_ID } from '../data/missions/skirmish';
 import { LicenseManager } from '../services/LicenseManager';
 import { SaveManager } from '../services/SaveManager';
@@ -12,6 +12,8 @@ export class ArchipelagoMapScene extends Phaser.Scene {
   private mapGraphics!: Phaser.GameObjects.Graphics;
   private difficultyBtnText!: Phaser.GameObjects.Text;
   private muteBtnText!: Phaser.GameObjects.Text;
+  private mapToastText!: Phaser.GameObjects.Text;
+  private timeLens: 'all' | 'ancient' | 'fortified' = 'all';
 
   constructor() {
     super({ key: 'ArchipelagoMapScene' });
@@ -29,6 +31,19 @@ export class ArchipelagoMapScene extends Phaser.Scene {
     this.drawArchipelago(width, height);
     this.drawVoyageTrail(width, height);
     this.drawLivingRestorations(width, height);
+    this.createEtymologyPins(width, height);
+
+    this.mapToastText = this.add
+      .text(width / 2, 64, '', {
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fef3c7',
+        backgroundColor: 'rgba(16,42,64,0.94)',
+        padding: { x: 10, y: 4 },
+      })
+      .setOrigin(0.5, 0)
+      .setDepth(30)
+      .setVisible(false);
 
     // Top Header Bar
     this.add.rectangle(width / 2, 26, width, 52, 0x102a40, 0.92).setDepth(20);
@@ -354,13 +369,86 @@ export class ArchipelagoMapScene extends Phaser.Scene {
     }
 
     // Mission 5 restoration: SS Ohio anchored at Grand Harbour
-    if (m5Stars > 0) {
+    if (m5Stars > 0 && this.timeLens !== 'ancient') {
       const ohioTex = resolveSpriteTexture(this, 'ss_ohio_tanker_01', 'tex_convoy');
       this.add
         .image(width * 0.82, height * 0.58, ohioTex.key, ohioTex.frame)
         .setDisplaySize(38, 26)
         .setDepth(11);
     }
+
+    // Time-Lens Historical Overlay (Ancient pre-1566 vs Fortified post-1566)
+    if (this.timeLens === 'ancient') {
+      const lensG = this.add.graphics().setDepth(12);
+      // Wide Roman Melite footprint around Mdina/Rabat
+      lensG.lineStyle(2, 0xfacc15, 0.85);
+      lensG.strokeCircle(width * 0.55, height * 0.6, 26);
+      this.add
+        .text(width * 0.69, height * 0.52, '🌿 Bare Mt. Sciberras\n(Pre-1566: No Valletta yet!)', {
+          fontSize: '9px',
+          fontStyle: 'bold',
+          color: '#bef264',
+          backgroundColor: 'rgba(13,37,56,0.85)',
+          padding: { x: 4, y: 2 },
+        })
+        .setOrigin(0.5)
+        .setDepth(13);
+    } else if (this.timeLens === 'fortified') {
+      const bastTex = resolveSpriteTexture(this, 'valletta_bastion_01', 'tex_melite_citadel');
+      this.add
+        .image(width * 0.68, height * 0.55, bastTex.key, bastTex.frame)
+        .setDisplaySize(30, 30)
+        .setDepth(12);
+    }
+
+    // 3-Star Il-Festa Fireworks Celebration over mastered Maltese towns!
+    CAMPAIGN_MISSIONS.forEach((m) => {
+      if (SaveManager.getMissionStars(m.id) >= 3) {
+        const fx = width * m.mapPin.xRatio;
+        const fy = height * m.mapPin.yRatio - 26;
+        const burst = this.add.circle(fx, fy, 4, 0xfacc15, 0.9).setStrokeStyle(2, 0xef4444).setDepth(14);
+        this.tweens.add({
+          targets: burst,
+          scale: 3.2,
+          alpha: 0,
+          duration: 1500,
+          repeat: -1,
+          delay: (m.id * 310) % 1200,
+        });
+      }
+    });
+  }
+
+  private createEtymologyPins(width: number, height: number): void {
+    const lang = SaveManager.getLanguage();
+    for (const p of MALTA_ETYMOLOGY_PINS) {
+      const px = width * p.xRatio;
+      const py = height * p.yRatio;
+      const dot = this.add
+        .circle(px, py, 11, 0x0f766e, 0.92)
+        .setStrokeStyle(1.5, 0x5eead4)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(13);
+      this.add
+        .text(px, py, '🏷️', { fontSize: '10px' })
+        .setOrigin(0.5)
+        .setDepth(14);
+      dot.setName(`etymology-pin-${p.id}`);
+      dot.on('pointerdown', () => {
+        FeedbackManager.play('bell');
+        const meaning = lang === 'mt' ? p.meaningMt : p.meaningEn;
+        this.showMapToast(`🏷️ ${p.name} (${p.root}): ${meaning}`);
+      });
+    }
+  }
+
+  private showMapToast(msg: string): void {
+    this.mapToastText.setText(msg).setVisible(true);
+    this.time.delayedCall(4500, () => {
+      if (this.mapToastText && this.mapToastText.active) {
+        this.mapToastText.setVisible(false);
+      }
+    });
   }
 
   private createTopControls(width: number): void {
@@ -368,7 +456,7 @@ export class ArchipelagoMapScene extends Phaser.Scene {
     const strings = UI_STRINGS[lang];
     const diff = SaveManager.getDifficulty();
 
-    // Bilingual Malti / English Toggle (🇲🇹 EN / MT)
+    // Bilingual Malti / English Toggle (🇲🇹 EN / MT) + School Hub + Time-Lens on wide landscape
     if (width >= 600) {
       const langBg = this.add
         .rectangle(width - 392, 26, 58, 42, 0x7c2d12, 1)
@@ -386,6 +474,60 @@ export class ArchipelagoMapScene extends Phaser.Scene {
       langBg.on('pointerdown', () => {
         FeedbackManager.play('tap');
         SaveManager.toggleLanguage();
+        this.scene.restart();
+      });
+    }
+
+    if (width >= 760) {
+      // Classroom & Malti Colleague Review Hub button
+      const schoolBg = this.add
+        .rectangle(width - 468, 26, 78, 42, 0x1e3a5f, 1)
+        .setStrokeStyle(2, 0x38bdf8)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(22);
+      this.add
+        .text(width - 468, 26, '📚 Hub', {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#fff8e7',
+        })
+        .setOrigin(0.5)
+        .setDepth(23);
+      schoolBg.setName('btn-school-hub');
+      schoolBg.on('pointerdown', () => {
+        FeedbackManager.play('tap');
+        ModalOverlay.showSchoolAndMaltiHubModal();
+      });
+
+      // Time-Lens Slider Toggle (All -> Ancient Pre-1566 -> Fortified Post-1566)
+      const lensLabel =
+        this.timeLens === 'ancient'
+          ? '⏳ Pre-1566'
+          : this.timeLens === 'fortified'
+            ? '⏳ Post-1566'
+            : '⏳ Lens';
+      const lensBg = this.add
+        .rectangle(width - 552, 26, 76, 42, 0x0f766e, 1)
+        .setStrokeStyle(2, 0x5eead4)
+        .setInteractive({ useHandCursor: true })
+        .setDepth(22);
+      this.add
+        .text(width - 552, 26, lensLabel, {
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#fff8e7',
+        })
+        .setOrigin(0.5)
+        .setDepth(23);
+      lensBg.setName('btn-time-lens');
+      lensBg.on('pointerdown', () => {
+        FeedbackManager.play('bell');
+        this.timeLens =
+          this.timeLens === 'all'
+            ? 'ancient'
+            : this.timeLens === 'ancient'
+              ? 'fortified'
+              : 'all';
         this.scene.restart();
       });
     }
