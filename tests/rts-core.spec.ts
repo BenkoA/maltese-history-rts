@@ -1288,4 +1288,111 @@ test.describe('Chronicles of Malta — Mobile Landscape Core RTS QA', () => {
 
     expect(consoleErrors).toEqual([]);
   });
+
+  test('Grandma’s Kitchen (Il-Kċina) 10 Maltese foods, ingredient combos, Frawli heal & Ch. 5 Luzzu fleet fix', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    await page.goto('/');
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('ArchipelagoMapScene'));
+    });
+
+    // 1. Open Codex -> switch to "Il-Kċina (10 Foods)" tab -> verify all 10 Maltese foods
+    await page.touchscreen.tap(844 - 102, 26);
+    const codexModal = page.getByTestId('codex-modal');
+    await expect(codexModal).toBeVisible();
+    await page.locator('#tab-codex-kitchen').dispatchEvent('click');
+    await expect(codexModal).toContainText('Il-Kċina (2/10 Foods)');
+    await expect(codexModal).toContainText('Stuffat tal-Fenek');
+    await expect(codexModal).toContainText('Mġarr Strawberries (Frawli)');
+    await expect(codexModal).toContainText('Imqaret & Qagħaq tal-Għasel');
+    await page.locator('#btn-close-codex').dispatchEvent('click');
+
+    // 2. Launch Ch. 1 -> tap Frawli patch for instant heal -> open Il-Kċina crafting modal & craft Ħobż biż-Żejt
+    await page.touchscreen.tap(844 * 0.62, 390 * 0.72);
+    await page.locator('#btn-start-mission').click();
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return Boolean(game && game.scene.isActive('BattleScene') && game.scene.isActive('HudScene'));
+    });
+
+    const frawliTest = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const builder = battle.units.find((u: any) => u.kind === 'builder');
+      builder.hp = 60;
+      const frawli = battle.nodes.find((n: any) => n.kind === 'frawli');
+      battle.handleNodeTap(frawli);
+      return {
+        hpAfter: builder.hp,
+        remainingAfter: frawli.remaining,
+      };
+    });
+    expect(frawliTest.hpAfter).toBe(85);
+    expect(frawliTest.remainingAfter).toBe(2);
+
+    // Tap 🍲 Il-Kċina button in HudScene -> craft Ħobż biż-Żejt -> verify +35 Provisions!
+    const beforeCraft = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('BattleScene').economy.getResources().provisions as number;
+    });
+    const kitchenBtn = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('HudScene').getKitchenButtonBounds() as {
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+      };
+    });
+    await page.touchscreen.tap(kitchenBtn.x + kitchenBtn.w / 2, kitchenBtn.y + kitchenBtn.h / 2);
+    const kitchenModal = page.getByTestId('kitchen-modal');
+    await expect(kitchenModal).toBeVisible();
+    await page.locator('[data-craft-recipe="craft_hobz_biz_zejt"]').dispatchEvent('click');
+    await expect(page.locator('#kitchen-status-msg')).toContainText('+35 🥐 Provisions');
+    await page.locator('#btn-close-kitchen').dispatchEvent('click');
+
+    const afterCraft = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      return game.scene.getScene('BattleScene').economy.getResources().provisions as number;
+    });
+    expect(afterCraft).toBe(beforeCraft + 35);
+
+    // 3. Verify Ch. 5 (missionId: 3, 1565 Siege) starts with 2 distinct Luzzus and training +Luzzu yields 3 non-overlapping Luzzus!
+    await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      game.scene.getScene('BattleScene').scene.start('BattleScene', { missionId: 3, resume: false });
+    });
+    await page.waitForFunction(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game?.scene.getScene('BattleScene');
+      return Boolean(battle && battle.scene.isActive() && battle.missionId === 3);
+    });
+
+    const luzzuFleet = await page.evaluate(() => {
+      const game = (window as unknown as { __CHRONICLES_GAME__?: any }).__CHRONICLES_GAME__;
+      const battle = game.scene.getScene('BattleScene');
+      const initialCount = battle.units.filter((u: any) => u.kind === 'luzzu').length;
+      battle.tryTrainUnit('luzzu');
+      const luzzus = battle.units.filter((u: any) => u.kind === 'luzzu');
+      const uniqueCoords = new Set(luzzus.map((u: any) => `${Math.round(u.sprite.x)},${Math.round(u.sprite.y)}`));
+      return {
+        initialCount,
+        finalCount: luzzus.length,
+        uniquePositions: uniqueCoords.size,
+      };
+    });
+    expect(luzzuFleet.initialCount).toBe(2);
+    expect(luzzuFleet.finalCount).toBe(3);
+    expect(luzzuFleet.uniquePositions).toBe(3);
+
+    expect(consoleErrors).toEqual([]);
+  });
 });

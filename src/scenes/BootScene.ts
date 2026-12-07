@@ -68,6 +68,8 @@ export class BootScene extends Phaser.Scene {
     this.makeTorriTexture();
     this.makeBirTexture();
     this.makeSaliniTexture();
+    this.makeFrawliTexture();
+    this.makePatataTexture();
     this.makePrehistoricCampTexture();
     this.makeRaider1942Texture();
     this.makeTempleTexture();
@@ -298,6 +300,44 @@ export class BootScene extends Phaser.Scene {
     g.lineStyle(2, 0x9b7e46, 1);
     g.strokeRoundedRect(4, 10, 40, 30, 4);
     g.generateTexture('tex_salini', 48, 48);
+    g.destroy();
+  }
+
+  private makeFrawliTexture(): void {
+    const g = this.add.graphics();
+    // Mġarr Strawberries (Frawli) green leafy patch with bright ruby berries
+    g.fillStyle(0x15803d, 0.9);
+    g.fillCircle(24, 26, 15);
+    const berries = [
+      { x: 18, y: 21 },
+      { x: 30, y: 22 },
+      { x: 24, y: 31 },
+    ];
+    for (const b of berries) {
+      g.fillStyle(0xe11d48, 1);
+      g.fillCircle(b.x, b.y, 5.5);
+      g.fillStyle(0xfef08a, 0.9);
+      g.fillCircle(b.x - 1, b.y - 1, 1);
+      g.fillStyle(0x4ade80, 1);
+      g.fillTriangle(b.x - 3, b.y - 5, b.x + 3, b.y - 5, b.x, b.y - 2);
+    }
+    g.generateTexture('tex_frawli', 48, 48);
+    g.destroy();
+  }
+
+  private makePatataTexture(): void {
+    const g = this.add.graphics();
+    // Maltese Terra Rossa red-earth potato plot with golden potatoes
+    g.fillStyle(0x9a3412, 1);
+    g.fillRoundedRect(5, 14, 38, 26, 6);
+    g.fillStyle(0x65a30d, 1);
+    g.fillCircle(16, 15, 7);
+    g.fillCircle(31, 15, 7);
+    g.fillStyle(0xd9a05b, 1);
+    g.fillEllipse(17, 29, 12, 8);
+    g.fillEllipse(30, 31, 12, 8);
+    g.fillEllipse(24, 24, 10, 7);
+    g.generateTexture('tex_patata', 48, 48);
     g.destroy();
   }
 

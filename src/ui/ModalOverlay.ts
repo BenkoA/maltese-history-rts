@@ -1,5 +1,11 @@
 import { ATLAS_PORTRAIT_RECTS } from '../config/gameConfig';
 import { CAMPAIGN_MISSIONS, HERITAGE_CODEX } from '../data/codex';
+import {
+  INGREDIENT_LABELS,
+  KITCHEN_RECIPES,
+  MALTESE_FOODS,
+  type IngredientId,
+} from '../data/malteseFoods';
 import { COLLEAGUE_PROOFREAD_ROWS } from '../data/malteseLanguage';
 import {
   getTodaysQuest,
@@ -122,63 +128,166 @@ export const ModalOverlay = {
     });
   },
 
-  showCodexModal(): void {
+  showCodexModal(initialTab: 'heritage' | 'kitchen' = 'heritage'): void {
     const unlockedIds = SaveManager.getUnlockedCodexIds();
+    const unlockedFoods = SaveManager.getUnlockedFoodIds();
     const visitedIds = SaveManager.getVisitedSiteIds();
-    const cardsHtml = HERITAGE_CODEX.map((card) => {
-      const unlocked = unlockedIds.includes(card.id);
-      const visited = visitedIds.includes(card.id);
-      const visitHtml =
-        unlocked && card.visitPrompt
-          ? `
-            <p style="color:#fde68a;font-size:0.82rem;margin-top:4px;">🗺️ <strong>Family Explorer:</strong> ${card.visitPrompt}</p>
-            <button type="button" class="malta-btn ${visited ? 'malta-btn-primary' : 'malta-btn-secondary'}" data-visit-card="${card.id}" style="min-height:34px;padding:4px 10px;font-size:0.78rem;margin-top:4px;">
-              ${visited ? '✅ Visited in Real Life!' : '📍 Stamp Passport: I Visited Here!'}
-            </button>
-          `
-          : '';
-      return `
-        <div class="malta-codex-card" style="opacity:${unlocked ? 1 : 0.55}">
-          <h3>${unlocked ? '📜' : '🔒'} ${card.title} <small>(${card.malteseTerm})</small></h3>
-          <p style="font-size:0.78rem;color:#e6b84c;margin-bottom:4px;">📍 ${card.siteTag} · ${card.era}</p>
-          <p>${unlocked ? card.summary : `Play chapters and build Maltese landmarks to unlock.`}</p>
-          ${unlocked ? `<p style="color:#a7f3d0;font-size:0.84rem;">💡 <strong>Did you know?</strong> ${card.didYouKnow}</p>` : ''}
-          ${visitHtml}
-        </div>
-      `;
-    }).join('');
+    let activeTab = initialTab;
 
-    const root = getModalRoot();
-    root.innerHTML = `
-      <div class="malta-backdrop" data-testid="codex-modal">
-        <div class="malta-modal">
-          <h2>Maltese Heritage Codex (${unlockedIds.length}/${HERITAGE_CODEX.length}) · Passport Stamps: <span id="passport-stamp-count">${visitedIds.length}</span></h2>
-          ${cardsHtml}
-          <div class="malta-btn-row" style="position:sticky;bottom:0;background:#102a40;padding-top:8px;z-index:2;">
-            <button class="malta-btn malta-btn-primary" id="btn-close-codex">Back to Archipelago</button>
+    const render = () => {
+      const cardsHtml = HERITAGE_CODEX.map((card) => {
+        const unlocked = unlockedIds.includes(card.id);
+        const visited = visitedIds.includes(card.id);
+        const visitHtml =
+          unlocked && card.visitPrompt
+            ? `
+              <p style="color:#fde68a;font-size:0.82rem;margin-top:4px;">🗺️ <strong>Family Explorer:</strong> ${card.visitPrompt}</p>
+              <button type="button" class="malta-btn ${visited ? 'malta-btn-primary' : 'malta-btn-secondary'}" data-visit-card="${card.id}" style="min-height:34px;padding:4px 10px;font-size:0.78rem;margin-top:4px;">
+                ${visited ? '✅ Visited in Real Life!' : '📍 Stamp Passport: I Visited Here!'}
+              </button>
+            `
+            : '';
+        return `
+          <div class="malta-codex-card" style="opacity:${unlocked ? 1 : 0.55}">
+            <h3>${unlocked ? '📜' : '🔒'} ${card.title} <small>(${card.malteseTerm})</small></h3>
+            <p style="font-size:0.78rem;color:#e6b84c;margin-bottom:4px;">📍 ${card.siteTag} · ${card.era}</p>
+            <p>${unlocked ? card.summary : `Play chapters and build Maltese landmarks to unlock.`}</p>
+            ${unlocked ? `<p style="color:#a7f3d0;font-size:0.84rem;">💡 <strong>Did you know?</strong> ${card.didYouKnow}</p>` : ''}
+            ${visitHtml}
+          </div>
+        `;
+      }).join('');
+
+      const foodsHtml = MALTESE_FOODS.map((food) => {
+        const unlocked = unlockedFoods.includes(food.id);
+        return `
+          <div class="malta-codex-card" style="opacity:${unlocked ? 1 : 0.65};border-color:${unlocked ? '#f97316' : 'rgba(230,184,76,0.3)'};">
+            <h3>${food.icon} #${food.rank} ${food.name}</h3>
+            <p style="font-size:0.78rem;color:#fde68a;margin-bottom:4px;">🇲🇹 ${food.malteseName} · 🧺 ${food.ingredients.join(', ')}</p>
+            <p style="margin-bottom:4px;">${food.origin}</p>
+            <p style="color:#a7f3d0;font-size:0.82rem;margin-bottom:4px;">💡 <strong>Fun Fact:</strong> ${food.funFact}</p>
+            <p style="color:#7dd3fc;font-size:0.82rem;margin:0;">⚡ <strong>In-Game:</strong> ${food.mechanicSummary}</p>
+          </div>
+        `;
+      }).join('');
+
+      const root = getModalRoot();
+      root.innerHTML = `
+        <div class="malta-backdrop" data-testid="codex-modal">
+          <div class="malta-modal" style="width:min(540px, 95vw);">
+            <h2>${activeTab === 'heritage' ? `Maltese Heritage Codex (${unlockedIds.length}/${HERITAGE_CODEX.length}) · Passport Stamps: <span id="passport-stamp-count">${visitedIds.length}</span>` : `🍲 Grandma’s Kitchen / Il-Kċina (${unlockedFoods.length}/10 Foods)`}</h2>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+              <button type="button" class="malta-btn ${activeTab === 'heritage' ? 'malta-btn-primary' : 'malta-btn-secondary'}" id="tab-codex-heritage" style="min-height:38px;padding:6px 12px;font-size:0.84rem;">📜 Heritage Codex</button>
+              <button type="button" class="malta-btn ${activeTab === 'kitchen' ? 'malta-btn-primary' : 'malta-btn-secondary'}" id="tab-codex-kitchen" style="min-height:38px;padding:6px 12px;font-size:0.84rem;">🍲 Il-Kċina (10 Foods)</button>
+            </div>
+            ${activeTab === 'heritage' ? cardsHtml : foodsHtml}
+            <div class="malta-btn-row" style="position:sticky;bottom:0;background:#102a40;padding-top:8px;z-index:2;">
+              <button class="malta-btn malta-btn-primary" id="btn-close-codex">Back to Archipelago</button>
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
 
-    root.querySelector('.malta-modal')?.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-visit-card]');
-      if (!btn) return;
-      const cardId = btn.dataset.visitCard!;
-      const nowVisited = SaveManager.toggleVisitedSite(cardId);
-      FeedbackManager.play('bell');
-      btn.className = nowVisited ? 'malta-btn malta-btn-primary' : 'malta-btn malta-btn-secondary';
-      btn.textContent = nowVisited
-        ? '✅ Visited in Real Life!'
-        : '📍 Stamp Passport: I Visited Here!';
-      const countEl = document.getElementById('passport-stamp-count');
-      if (countEl) countEl.textContent = String(SaveManager.getVisitedSiteIds().length);
-    });
+      document.getElementById('tab-codex-heritage')?.addEventListener('click', () => {
+        FeedbackManager.play('tap');
+        activeTab = 'heritage';
+        render();
+      });
+      document.getElementById('tab-codex-kitchen')?.addEventListener('click', () => {
+        FeedbackManager.play('tap');
+        activeTab = 'kitchen';
+        render();
+      });
 
-    document.getElementById('btn-close-codex')?.addEventListener('click', () => {
-      FeedbackManager.play('tap');
-      this.close();
-    });
+      root.querySelector('.malta-modal')?.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-visit-card]');
+        if (!btn) return;
+        const cardId = btn.dataset.visitCard!;
+        const nowVisited = SaveManager.toggleVisitedSite(cardId);
+        FeedbackManager.play('bell');
+        btn.className = nowVisited ? 'malta-btn malta-btn-primary' : 'malta-btn malta-btn-secondary';
+        btn.textContent = nowVisited
+          ? '✅ Visited in Real Life!'
+          : '📍 Stamp Passport: I Visited Here!';
+        const countEl = document.getElementById('passport-stamp-count');
+        if (countEl) countEl.textContent = String(SaveManager.getVisitedSiteIds().length);
+      });
+
+      document.getElementById('btn-close-codex')?.addEventListener('click', () => {
+        FeedbackManager.play('tap');
+        this.close();
+      });
+    };
+
+    render();
+  },
+
+  showKitchenCraftingModal(
+    getIngredients: () => Record<IngredientId, number>,
+    onCraft: (recipeId: string) => { ok: boolean; message: string },
+    onClose: () => void,
+  ): void {
+    let statusMsg = 'Tap a Maltese recipe below to combine ingredients from your pantry!';
+
+    const render = () => {
+      const inv = getIngredients();
+      const pantryChips = (Object.keys(INGREDIENT_LABELS) as IngredientId[])
+        .map(
+          (id) =>
+            `<span style="background:rgba(255,248,231,0.1);border:1px solid rgba(230,184,76,0.45);border-radius:999px;padding:3px 9px;font-size:0.78rem;color:#fff8e7;">${INGREDIENT_LABELS[id].icon} ${INGREDIENT_LABELS[id].name}: <strong>${inv[id] ?? 0}</strong></span>`,
+        )
+        .join('');
+
+      const recipesHtml = KITCHEN_RECIPES.map((r) => {
+        const canCraft = r.ingredients.every((req) => (inv[req.id] ?? 0) >= req.qty);
+        const ingText = r.ingredients.map((req) => `${req.qty}× ${req.label}`).join(' + ');
+        return `
+          <div class="malta-codex-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <h3 style="margin-bottom:2px;">${r.icon} ${r.title}</h3>
+              <p style="margin:0;font-size:0.78rem;color:#fde68a;">${ingText}</p>
+              <p style="margin:2px 0 0;font-size:0.8rem;color:#7dd3fc;">${r.effectLabel}</p>
+            </div>
+            <button type="button" class="malta-btn ${canCraft ? 'malta-btn-primary' : 'malta-btn-secondary'}" data-craft-recipe="${r.id}" style="min-height:42px;padding:6px 12px;font-size:0.82rem;flex-shrink:0;opacity:${canCraft ? 1 : 0.6};">
+              Cook!
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const root = getModalRoot();
+      root.innerHTML = `
+        <div class="malta-backdrop" data-testid="kitchen-modal">
+          <div class="malta-modal" style="width:min(540px, 95vw);">
+            <h2>🍲 Grandma’s Kitchen / Il-Kċina</h2>
+            <p id="kitchen-status-msg" style="color:#a7f3d0;font-weight:700;">${statusMsg}</p>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+              ${pantryChips}
+            </div>
+            ${recipesHtml}
+            <div class="malta-btn-row" style="position:sticky;bottom:0;background:#102a40;padding-top:8px;z-index:2;">
+              <button class="malta-btn malta-btn-primary" id="btn-close-kitchen">Resume Mission</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      root.querySelector('.malta-modal')?.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-craft-recipe]');
+        if (!btn) return;
+        const result = onCraft(btn.dataset.craftRecipe!);
+        statusMsg = result.ok ? `✅ ${result.message}` : `⏳ ${result.message}`;
+        render();
+      });
+
+      document.getElementById('btn-close-kitchen')?.addEventListener('click', () => {
+        FeedbackManager.play('tap');
+        this.close();
+        onClose();
+      });
+    };
+
+    render();
   },
 
   showResumeMissionModal(

@@ -13,6 +13,10 @@ import {
   UNIT_COSTS,
 } from '../config/gameConfig';
 import { CAMPAIGN_MISSIONS, HERITAGE_CODEX } from '../data/codex';
+import {
+  KITCHEN_RECIPES,
+  type IngredientId,
+} from '../data/malteseFoods';
 import { pickMalteseCallout } from '../data/malteseLanguage';
 import type { DoctrineId } from '../data/progression';
 import {
@@ -190,6 +194,18 @@ export class BattleScene extends Phaser.Scene {
   private calloutCounter = 0;
   private equinoxAligned = false;
   private xelterCooldownMs = 0;
+  private fenekFeastTimerMs = 0;
+  private lampukiSpeedTimerMs = 0;
+  private ingredients: Record<IngredientId, number> = {
+    tomato: 1,
+    hobz: 1,
+    olive: 1,
+    lampuki: 1,
+    gbejniet: 2,
+    fenek: 1,
+    patata: 1,
+    honey: 1,
+  };
   private revealedTiles = new Set<string>();
   private statusBanner = '';
   private bannerTimerMs = 0;
@@ -240,6 +256,18 @@ export class BattleScene extends Phaser.Scene {
     this.convoyTimerMs = 0;
     this.equinoxAligned = false;
     this.xelterCooldownMs = 0;
+    this.fenekFeastTimerMs = 0;
+    this.lampukiSpeedTimerMs = 0;
+    this.ingredients = {
+      tomato: 1,
+      hobz: 1,
+      olive: 1,
+      lampuki: 1,
+      gbejniet: 2,
+      fenek: 1,
+      patata: 1,
+      honey: 1,
+    };
     this.choiceShown = false;
     this.survivorsRescued = 0;
     this.stats = resumeSnapshot?.stats
@@ -651,6 +679,12 @@ export class BattleScene extends Phaser.Scene {
       'luzzu',
       MISSION3_LUZZU_SPAWN_TILE.tx,
       MISSION3_LUZZU_SPAWN_TILE.ty,
+    );
+    this.spawnUnit(
+      'luzzu_2',
+      'luzzu',
+      MISSION3_LUZZU_SPAWN_TILE.tx,
+      MISSION3_LUZZU_SPAWN_TILE.ty + 1,
     );
   }
 
@@ -1195,6 +1229,28 @@ export class BattleScene extends Phaser.Scene {
       this.setRallyTarget({ tx: node.tx, ty: node.ty, nodeId: node.id });
       return;
     }
+    if (node.kind === 'frawli') {
+      if (node.remaining <= 0) {
+        this.showBanner('Mġarr Frawli patch harvested! Look for another valley patch.');
+        return;
+      }
+      node.remaining -= 1;
+      node.remainingLabel.setText(`${node.remaining}/${node.maxRemaining}`);
+      if (node.remaining === 0) node.sprite.setAlpha(0.4);
+      for (const u of this.units) {
+        if (u.kind !== 'raider' && u.hp > 0) {
+          u.hp = Math.min(u.maxHp, u.hp + 25);
+        }
+      }
+      this.economy.add('provisions', 10);
+      SaveManager.unlockFoodCard('frawli');
+      FeedbackManager.play('bell');
+      this.spawnFloatingText(node.sprite.x, node.sprite.y - 20, '🍓 +25 HP & +10🥐', '#fb7185');
+      this.showBanner('Mġarr Frawli collected! All friendly units healed +25 HP!');
+      this.emitHudState();
+      return;
+    }
+
     if (this.selectedUnitIds.size === 0) {
       // Auto-select appropriate unit if none selected
       const needsLuzzu = node.kind === 'fish_shoal' || node.kind === 'survivor_raft';
@@ -1208,11 +1264,13 @@ export class BattleScene extends Phaser.Scene {
         ? 'Limestone Quarry'
         : node.kind === 'olive_tree'
           ? 'Olive Grove'
-          : node.kind === 'salini'
-            ? 'Salini Salt Pans'
-            : node.kind === 'survivor_raft'
-              ? 'Stranded Raft'
-              : 'Fish Shoal';
+          : node.kind === 'patata'
+            ? 'Terra Rossa Patata'
+            : node.kind === 'salini'
+              ? 'Salini Salt Pans'
+              : node.kind === 'survivor_raft'
+                ? 'Stranded Raft'
+                : 'Fish Shoal';
     this.showBanner(`${labelPrefix}: ${node.remaining}/${node.maxRemaining}`);
     this.orderSelectedToNode(node);
   }
@@ -1389,6 +1447,9 @@ export class BattleScene extends Phaser.Scene {
         break;
       case 'bakePastizzi':
         this.triggerPastizziBake();
+        break;
+      case 'openKitchen':
+        this.openKitchenModal();
         break;
       case 'showMissionInfo':
         this.openMissionInfoModal();
@@ -1665,7 +1726,28 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const campTile = this.getMissionCampTile();
-    const luzzuTile = this.getMissionLuzzuTile();
+    let luzzuTile = this.getMissionLuzzuTile();
+    if (kind === 'luzzu') {
+      // Offset spawn if another Luzzu already occupies the tile so boats never stack invisibly
+      const candidates = [
+        luzzuTile,
+        { tx: luzzuTile.tx + 1, ty: luzzuTile.ty },
+        { tx: luzzuTile.tx - 1, ty: luzzuTile.ty },
+        { tx: luzzuTile.tx, ty: luzzuTile.ty + 1 },
+        { tx: luzzuTile.tx + 1, ty: luzzuTile.ty + 1 },
+      ];
+      const openWater = candidates.find(
+        (c) =>
+          this.pathfinder.isTraversable(c.tx, c.ty, 'water') &&
+          !this.units.some(
+            (u) =>
+              u.kind === 'luzzu' &&
+              Math.floor(u.sprite.x / TILE_SIZE) === c.tx &&
+              Math.floor(u.sprite.y / TILE_SIZE) === c.ty,
+          ),
+      );
+      if (openWater) luzzuTile = openWater;
+    }
     const spawnTile =
       kind === 'luzzu'
         ? luzzuTile
@@ -1720,6 +1802,10 @@ export class BattleScene extends Phaser.Scene {
     }
     this.bakeCooldownMs = PASTIZZI_BAKE_COOLDOWN_MS;
     this.economy.bakePastizziBatch();
+    this.ingredients.hobz += 1;
+    this.ingredients.honey += 1;
+    this.ingredients.gbejniet += 1;
+    SaveManager.unlockFoodCard(foodCfg.codexId === 'ftira_unesco' ? 'ftira' : 'pastizzi');
     const bonus = this.doctrine === 'fast_pastizzi' ? 10 : 0;
     if (bonus > 0) this.economy.add('provisions', bonus);
     SaveManager.recordDailyProgress('pastizzi_baked', 1);
@@ -1979,6 +2065,12 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.xelterCooldownMs > 0) {
       this.xelterCooldownMs = Math.max(0, this.xelterCooldownMs - simDelta);
+    }
+    if (this.fenekFeastTimerMs > 0) {
+      this.fenekFeastTimerMs = Math.max(0, this.fenekFeastTimerMs - simDelta);
+    }
+    if (this.lampukiSpeedTimerMs > 0) {
+      this.lampukiSpeedTimerMs = Math.max(0, this.lampukiSpeedTimerMs - simDelta);
     }
 
     // Passive Pastizzerija baking every 18 seconds
@@ -2304,6 +2396,9 @@ export class BattleScene extends Phaser.Scene {
           speedMult = this.doctrine === 'fast_pastizzi' ? 1.5 : 1.4;
         }
       }
+      if (unit.kind === 'luzzu' && this.lampukiSpeedTimerMs > 0) {
+        speedMult *= 1.2;
+      }
 
       // Guard (militia) auto-defend & combat
       if (unit.kind === 'militia') {
@@ -2323,7 +2418,9 @@ export class BattleScene extends Phaser.Scene {
               const utx = Math.floor(unit.sprite.x / TILE_SIZE);
               const uty = Math.floor(unit.sprite.y / TILE_SIZE);
               const onPlateau = this.grid[uty]?.[utx] === 'plateau';
-              const dmg = onPlateau ? 24 : 18;
+              const baseDmg = onPlateau ? 24 : 18;
+              const dmg =
+                this.fenekFeastTimerMs > 0 ? Math.round(baseDmg * 1.2) : baseDmg;
               this.lungeSprite(unit.sprite, nearestRaider.sprite.x, nearestRaider.sprite.y);
               this.damageUnit(nearestRaider, dmg, '⚔️');
             }
@@ -2476,21 +2573,40 @@ export class BattleScene extends Phaser.Scene {
             } else if (node.kind === 'olive_tree') {
               this.economy.add('timber', amount);
               this.stats.timberGathered += amount;
+              this.ingredients.olive += 1;
+              this.ingredients.tomato += 1;
+              SaveManager.unlockFoodCard('kunserva');
               this.spawnFloatingText(
                 unit.sprite.x,
                 unit.sprite.y - 18,
-                `+${amount} 🪵${nearBir ? '💧' : ''}`,
+                `+${amount} 🪵${nearBir ? '💧' : ''} +🫒🍅`,
                 '#bef264',
               );
+            } else if (node.kind === 'patata') {
+              const patataGain = amount + 2;
+              this.economy.add('provisions', patataGain);
+              this.stats.provisionsGathered += patataGain;
+              this.ingredients.patata += 1;
+              this.ingredients.fenek += 1;
+              SaveManager.unlockFoodCard('patata_maltija');
+              this.spawnFloatingText(
+                unit.sprite.x,
+                unit.sprite.y - 18,
+                `+${patataGain} 🥔🥐`,
+                '#fde68a',
+              );
+              FeedbackManager.play('chisel');
             } else if (node.kind === 'salini') {
               const saltProvisions = amount + 2;
               this.economy.add('provisions', saltProvisions);
               this.stats.provisionsGathered += saltProvisions;
+              this.ingredients.gbejniet += 1;
               SaveManager.unlockCodexCard('salini_salt_pans');
+              SaveManager.unlockFoodCard('gbejniet');
               this.spawnFloatingText(
                 unit.sprite.x,
                 unit.sprite.y - 18,
-                `+${saltProvisions} 🧂🥐`,
+                `+${saltProvisions} 🧂🥐 +🧀`,
                 '#f8fafc',
               );
               FeedbackManager.play('chisel');
@@ -2515,8 +2631,10 @@ export class BattleScene extends Phaser.Scene {
               const fishTotal = amount + fishBonus;
               this.economy.add('provisions', fishTotal);
               this.stats.provisionsGathered += fishTotal;
+              this.ingredients.lampuki += 1;
               SaveManager.unlockBadge('luzzu_captain');
-              this.spawnFloatingText(unit.sprite.x, unit.sprite.y - 18, `+${fishTotal} 🥐`, '#7dd3fc');
+              SaveManager.unlockFoodCard('lampuki');
+              this.spawnFloatingText(unit.sprite.x, unit.sprite.y - 18, `+${fishTotal} 🥐 +🐟`, '#7dd3fc');
               SaveManager.unlockCodexCard('luzzu_eye');
               FeedbackManager.play('splash');
             }
@@ -3159,6 +3277,72 @@ export class BattleScene extends Phaser.Scene {
     ModalOverlay.showMissionInfoModal(mission, [task1, task2, task3], () => {
       this.paused = wasPaused;
     });
+  }
+
+  public getIngredients(): Record<IngredientId, number> {
+    return { ...this.ingredients };
+  }
+
+  public openKitchenModal(): void {
+    const wasPaused = this.paused;
+    this.paused = true;
+    ModalOverlay.showKitchenCraftingModal(
+      () => this.getIngredients(),
+      (recipeId) => this.craftKitchenRecipe(recipeId),
+      () => {
+        this.paused = wasPaused;
+      },
+    );
+  }
+
+  public craftKitchenRecipe(recipeId: string): { ok: boolean; message: string } {
+    const recipe = KITCHEN_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return { ok: false, message: 'Recipe not found' };
+
+    for (const req of recipe.ingredients) {
+      if ((this.ingredients[req.id] ?? 0) < req.qty) {
+        FeedbackManager.play('locked');
+        return { ok: false, message: `Need ${req.qty} ${req.label}!` };
+      }
+    }
+    for (const req of recipe.ingredients) {
+      this.ingredients[req.id] -= req.qty;
+    }
+
+    SaveManager.unlockFoodCard(recipe.foodId);
+    FeedbackManager.play('bakery');
+    FeedbackManager.vibrate(20);
+
+    if (recipe.id === 'craft_hobz_biz_zejt') {
+      this.economy.add('provisions', 35);
+      this.showBanner('🥖 Crafted Ħobż biż-Żejt! (+35 🥐)');
+    } else if (recipe.id === 'craft_torta_lampuki') {
+      this.economy.add('provisions', 45);
+      this.lampukiSpeedTimerMs = 45_000;
+      this.showBanner('🥧 Baked Torta tal-Lampuki! (+45 🥐 & +20% Luzzu Speed)');
+    } else if (recipe.id === 'craft_stuffat_fenek') {
+      this.fenekFeastTimerMs = 45_000;
+      for (const u of this.units) {
+        if (u.kind === 'militia' && u.hp > 0) {
+          u.hp = Math.min(u.maxHp, u.hp + 25);
+        }
+      }
+      this.showBanner('🍲 Stuffat tal-Fenek Feast! Militia +20% Attack & +25 HP!');
+    } else if (recipe.id === 'trade_gbejniet') {
+      this.economy.add('timber', 35);
+      this.showBanner('🧀 Traded Gozitan Ġbejniet for +35 🪵 Timber!');
+    } else if (recipe.id === 'craft_festa_sweets') {
+      this.economy.add('provisions', 30);
+      for (const u of this.units) {
+        if (u.kind !== 'raider' && u.hp > 0) {
+          u.hp = Math.min(u.maxHp, u.hp + 20);
+        }
+      }
+      this.showBanner('🍯 Mini Festa! Imqaret & Qagħaq (+30 🥐 & +20 HP to all units)');
+    }
+
+    this.emitHudState();
+    return { ok: true, message: recipe.effectLabel };
   }
 
   private triggerVictory(): void {

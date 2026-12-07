@@ -41,6 +41,8 @@ export const SKIRMISH_NODES: SkirmishNodeSpawn[] = [
   { id: 'sk_quarry_2', kind: 'quarry', tx: 13, ty: 4, remaining: 500 },
   { id: 'sk_olive_1', kind: 'olive_tree', tx: 4, ty: 4, remaining: 320 },
   { id: 'sk_olive_2', kind: 'olive_tree', tx: 11, ty: 9, remaining: 320 },
+  { id: 'sk_patata_1', kind: 'patata', tx: 6, ty: 9, remaining: 240 },
+  { id: 'sk_frawli_1', kind: 'frawli', tx: 12, ty: 5, remaining: 3 },
   { id: 'sk_salini_1', kind: 'salini', tx: 14, ty: 12, remaining: 260 },
   { id: 'sk_fish_1', kind: 'fish_shoal', tx: 9, ty: 14, remaining: 400 },
   { id: 'sk_fish_2', kind: 'fish_shoal', tx: 17, ty: 14, remaining: 400 },

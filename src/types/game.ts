@@ -19,7 +19,14 @@ export type BuildingKind =
   | 'megalith_temple'
   | 'melite_citadel';
 
-export type ResourceNodeKind = 'quarry' | 'olive_tree' | 'fish_shoal' | 'survivor_raft' | 'salini';
+export type ResourceNodeKind =
+  | 'quarry'
+  | 'olive_tree'
+  | 'fish_shoal'
+  | 'survivor_raft'
+  | 'salini'
+  | 'frawli'
+  | 'patata';
 
 export interface ResourceCost {
   limestone: number;
@@ -144,6 +151,7 @@ export interface CampaignSaveData {
   starsByMission: Record<number, number>;
   unlockedCodexIds: string[];
   unlockedBadgeIds: string[];
+  unlockedFoodIds?: string[];
   visitedSiteIds?: string[];
   solvedRiddleMissionIds?: number[];
   dailyQuest: DailyQuestState | null;

@@ -95,6 +95,7 @@ export class HudScene extends Phaser.Scene {
   private buildFoodButtonText: Phaser.GameObjects.Text | null = null;
   private bottomButtonBounds: HudButtonBound[] = [];
   private missionInfoBtnBounds = { x: 0, y: 0, w: 44, h: 44 };
+  private kitchenBtnBounds = { x: 0, y: 0, w: 44, h: 44 };
   private lastHudState: HudStatePayload | null = null;
 
   constructor() {
@@ -249,6 +250,29 @@ export class HudScene extends Phaser.Scene {
       this.game.events.emit('hud:action', 'showMissionInfo');
     });
 
+    // Grandma's Kitchen / Il-Kċina crafting button
+    const kitchenX = isNarrow ? mmX - 74 : width - 296;
+    const kitchenY = isNarrow ? 84 : 28;
+    this.kitchenBtnBounds = {
+      x: kitchenX - infoSize / 2,
+      y: kitchenY - infoSize / 2,
+      w: infoSize,
+      h: infoSize,
+    };
+    const kitchenBg = this.add
+      .rectangle(kitchenX, kitchenY, infoSize, infoSize, 0x9a3412, 0.96)
+      .setStrokeStyle(2, 0xe6b84c)
+      .setInteractive({ useHandCursor: true })
+      .setDepth(13);
+    this.add
+      .text(kitchenX, kitchenY, '🍲', { fontSize: '16px' })
+      .setOrigin(0.5)
+      .setDepth(14);
+    kitchenBg.on('pointerdown', () => {
+      FeedbackManager.play('tap');
+      this.game.events.emit('hud:action', 'openKitchen');
+    });
+
     const mmHit = this.add
       .rectangle(mmX + mmW / 2, mmY + mmH / 2, mmW, mmH, 0x071724, 0.85)
       .setStrokeStyle(2, 0xe6b84c)
@@ -365,6 +389,10 @@ export class HudScene extends Phaser.Scene {
 
   public getMissionInfoButtonBounds(): { x: number; y: number; w: number; h: number } {
     return this.missionInfoBtnBounds;
+  }
+
+  public getKitchenButtonBounds(): { x: number; y: number; w: number; h: number } {
+    return this.kitchenBtnBounds;
   }
 
   private createTopButton(

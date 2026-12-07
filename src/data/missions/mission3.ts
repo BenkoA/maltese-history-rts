@@ -52,6 +52,7 @@ export const MISSION3_NODES: Mission3NodeSpawn[] = [
   { id: 'm3_quarry_2', kind: 'quarry', tx: 11, ty: 4, remaining: 420 },
   { id: 'm3_olive_1', kind: 'olive_tree', tx: 3, ty: 9, remaining: 280 },
   { id: 'm3_olive_2', kind: 'olive_tree', tx: 7, ty: 4, remaining: 280 },
+  { id: 'm3_patata_1', kind: 'patata', tx: 5, ty: 9, remaining: 240 },
   { id: 'm3_fish_1', kind: 'fish_shoal', tx: 10, ty: 11, remaining: 340 },
   { id: 'm3_fish_2', kind: 'fish_shoal', tx: 20, ty: 10, remaining: 340 },
 ];

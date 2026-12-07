@@ -58,6 +58,7 @@ export const MISSION1_NODES: Mission1NodeSpawn[] = [
   { id: 'olive_1', kind: 'olive_tree', tx: 4, ty: 4, remaining: 220 },
   { id: 'olive_2', kind: 'olive_tree', tx: 11, ty: 3, remaining: 220 },
   { id: 'olive_3', kind: 'olive_tree', tx: 17, ty: 3, remaining: 220 },
+  { id: 'frawli_1', kind: 'frawli', tx: 7, ty: 9, remaining: 3 },
 
   // Coastal fish shoals for the Luzzu boat
   { id: 'fish_1', kind: 'fish_shoal', tx: 8, ty: 13, remaining: 300 },

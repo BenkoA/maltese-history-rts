@@ -48,6 +48,8 @@ export const FRAME_KEYS = {
   fish_shoal: 'nodes/fish_shoal',
   survivor_raft: 'nodes/survivor_raft',
   salini: 'nodes/salini',
+  frawli: 'nodes/frawli',
+  patata: 'nodes/patata',
   camp: 'mdina_gate_01',
   pastizzerija: 'pastizzerija_01',
   rubble_wall: 'hajt_sejjieh_01',

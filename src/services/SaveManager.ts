@@ -20,6 +20,7 @@ function createDefaultSave(): CampaignSaveData {
     starsByMission: {},
     unlockedCodexIds: [],
     unlockedBadgeIds: [],
+    unlockedFoodIds: ['pastizzi', 'hobz_biz_zejt'],
     visitedSiteIds: [],
     solvedRiddleMissionIds: [],
     dailyQuest: null,
@@ -52,6 +53,9 @@ class SaveManagerService {
         starsByMission: parsed.starsByMission ?? {},
         unlockedCodexIds: Array.isArray(parsed.unlockedCodexIds) ? parsed.unlockedCodexIds : [],
         unlockedBadgeIds: Array.isArray(parsed.unlockedBadgeIds) ? parsed.unlockedBadgeIds : [],
+        unlockedFoodIds: Array.isArray(parsed.unlockedFoodIds)
+          ? parsed.unlockedFoodIds
+          : ['pastizzi', 'hobz_biz_zejt'],
         visitedSiteIds: Array.isArray(parsed.visitedSiteIds) ? parsed.visitedSiteIds : [],
         solvedRiddleMissionIds: Array.isArray(parsed.solvedRiddleMissionIds)
           ? parsed.solvedRiddleMissionIds
@@ -156,6 +160,19 @@ class SaveManagerService {
     const next: LanguageCode = this.getLanguage() === 'en' ? 'mt' : 'en';
     this.setLanguage(next);
     return next;
+  }
+
+  public unlockFoodCard(foodId: string): boolean {
+    const list = this.data.unlockedFoodIds ?? [];
+    if (list.includes(foodId)) return false;
+    list.push(foodId);
+    this.data.unlockedFoodIds = list;
+    this.persist();
+    return true;
+  }
+
+  public getUnlockedFoodIds(): string[] {
+    return [...(this.data.unlockedFoodIds ?? ['pastizzi', 'hobz_biz_zejt'])];
   }
 
   public toggleVisitedSite(cardId: string): boolean {

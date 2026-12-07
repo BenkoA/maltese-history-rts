@@ -42,6 +42,7 @@ export const MISSION8_NODES: Mission8NodeSpawn[] = [
   { id: 'm8_quarry_2', kind: 'quarry', tx: 13, ty: 8, remaining: 420 },
   { id: 'm8_olive_1', kind: 'olive_tree', tx: 6, ty: 6, remaining: 280 },
   { id: 'm8_olive_2', kind: 'olive_tree', tx: 12, ty: 6, remaining: 280 },
+  { id: 'm8_patata_1', kind: 'patata', tx: 10, ty: 10, remaining: 240 },
   { id: 'm8_fish_1', kind: 'fish_shoal', tx: 15, ty: 14, remaining: 300 },
 ];
 
