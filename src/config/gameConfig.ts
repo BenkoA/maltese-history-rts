@@ -10,8 +10,8 @@ export const ATLAS_JSON_PATH = 'assets/malta_atlas.json';
 export const TOTAL_RELICS = 25;
 
 export const STARTING_RESOURCES: Record<DifficultyMode, ResourceBag> = {
-  explorer: { limestone: 90, provisions: 75, timber: 65 },
-  commander: { limestone: 65, provisions: 55, timber: 45 },
+  explorer: { limestone: 240, provisions: 190, timber: 170 },
+  commander: { limestone: 160, provisions: 130, timber: 115 },
 };
 
 export const BUILDING_COSTS: Record<BuildingKind, ResourceCost> = {
@@ -171,50 +171,6 @@ export function getEraFoodConfig(missionId = 1): EraFoodConfig {
     codexId: 'pastizzi',
   };
 }
-
-export const MISSION_LANDMARKS: Record<number, Array<{ tx: number; ty: number; label: string }>> = {
-  1: [
-    { tx: 14, ty: 3.6, label: '🏛️ Mnajdra & Ħaġar Qim Equinox Pad' },
-    { tx: 9.5, ty: 6.2, label: '⚪ Rombli (Stone Rollers) Path' },
-    { tx: 4, ty: 5.8, label: '🔥 Skorba Kenur Hearth' },
-  ],
-  2: [
-    { tx: 7, ty: 3.5, label: '🏰 Melite Ridge (+35% 🛡️)' },
-    { tx: 16.5, ty: 10.8, label: '⚓ Roman Fleet Anchorage' },
-  ],
-  6: [
-    { tx: 18, ty: 3.5, label: '🪨 Il-Gżejjer ta’ San Pawl (Selmunett)' },
-    { tx: 7, ty: 5.6, label: '🔥 San Pawl il-Baħar Bonfire Shore' },
-  ],
-  7: [
-    { tx: 8.5, ty: 3.2, label: '🌿 c. 1050 Sienja & Terraced Valley' },
-    { tx: 14, ty: 11.1, label: '🧂 Is-Salini ta’ Xwejni (Salt Pans)' },
-  ],
-  3: [
-    { tx: 6, ty: 5.6, label: '🏰 Il-Birgu & Sant’Anġlu' },
-    { tx: 13.5, ty: 4.5, label: '🛡️ Forti Sant’Iermu' },
-    { tx: 10, ty: 8.1, label: '⛓️ Grand Harbour Iron Chain & Swimmers' },
-  ],
-  8: [
-    { tx: 9.5, ty: 5.4, label: '📐 Għolja Xebb ir-Ras (Il-Belt Valletta)' },
-    { tx: 9.5, ty: 2.2, label: '🌊 Marsamxett' },
-    { tx: 14, ty: 13.2, label: '⚓ Il-Port il-Kbir' },
-  ],
-  4: [
-    { tx: 6, ty: 4.6, label: '🏰 L-Imdina National Congress' },
-    { tx: 13.5, ty: 6, label: '🧱 Tas-Samra Blockade Battery' },
-    { tx: 19.5, ty: 5.2, label: '🚪 Besieged Valletta Gate (French Sortie)' },
-  ],
-  5: [
-    { tx: 19.5, ty: 5.5, label: '⚓ Il-Port il-Kbir Breakwater' },
-    { tx: 11, ty: 5.2, label: '🚨 Rock-Cut Xelter & Victory Kitchen' },
-    { tx: 10, ty: 10.2, label: '🚢 Santa Marija Convoy Channel' },
-  ],
-  99: [
-    { tx: 8.5, ty: 4.5, label: '🛡️ Maltese Ridge (+35% Defense)' },
-    { tx: 14, ty: 11.1, label: '🧂 Coastal Salini' },
-  ],
-};
 
 export const ATLAS_PORTRAIT_RECTS: Record<string, { x: number; y: number; w: number; h: number }> = {
   maltese_builder_01: { x: 525, y: 2, w: 154, h: 256 },

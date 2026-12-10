@@ -1,5 +1,23 @@
 import Phaser from 'phaser';
-import { ATLAS_IMAGE_PATH, ATLAS_JSON_PATH, ATLAS_KEY, FRAME_KEYS } from '../config/gameConfig';
+import { ATLAS_IMAGE_PATH, ATLAS_JSON_PATH, ATLAS_KEY, FRAME_KEYS, TILE_SIZE } from '../config/gameConfig';
+import { TERRAIN } from '../data/terrain';
+import type { TileKind } from '../types/game';
+
+export const TILE_VARIANTS = 3;
+
+/** Texture key of the procedural fallback tile (kind, variant). */
+export function tileTextureKey(kind: TileKind, variant: number): string {
+  return `tex_tile_${kind === 'grass' ? 'garigue' : kind}_${variant % TILE_VARIANTS}`;
+}
+
+/** Resolves a terrain tile to the atlas frame (`tiles/<kind>`) when packed, else the procedural fallback. */
+export function resolveTileTexture(
+  scene: Phaser.Scene,
+  kind: TileKind,
+  variant: number,
+): { key: string; frame?: string } {
+  return resolveSpriteTexture(scene, `tiles/${kind}`, tileTextureKey(kind, variant));
+}
 
 export function resolveSpriteTexture(
   scene: Phaser.Scene,
@@ -53,6 +71,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   private createProceduralFallbacks(): void {
+    this.makeTerrainTextures();
     this.makeBuilderTexture();
     this.makeLuzzuTexture();
     this.makeMilitiaTexture();
@@ -75,6 +94,129 @@ export class BootScene extends Phaser.Scene {
     this.makeTempleTexture();
     this.makeMeliteCitadelTexture();
     this.makePointerTexture();
+  }
+
+  /** Procedural terrain tiles (3 variants each) — used whenever the atlas lacks `tiles/<kind>` frames. */
+  private makeTerrainTextures(): void {
+    const kinds: TileKind[] = [
+      'plateau', 'globigerina', 'coralline', 'garigue', 'terraced', 'wied',
+      'cliff', 'sand', 'salt_pan', 'water', 'temple_pad',
+    ];
+    const S = TILE_SIZE;
+    const rnd = (seed: number): (() => number) => {
+      let a = seed * 2654435761 + 1013904223;
+      return () => {
+        a = (a * 1664525 + 1013904223) >>> 0;
+        return a / 4294967296;
+      };
+    };
+    for (const kind of kinds) {
+      for (let v = 0; v < TILE_VARIANTS; v++) {
+        const key = tileTextureKey(kind, v);
+        if (this.textures.exists(key)) continue;
+        const r = rnd(kind.length * 977 + v * 131 + kind.charCodeAt(0));
+        const g = this.add.graphics();
+        const base = TERRAIN[kind].color;
+        g.fillStyle(base, 1);
+        g.fillRect(0, 0, S, S);
+        switch (kind) {
+          case 'plateau':
+            // ashlar-cut Globigerina blocks
+            g.lineStyle(1, 0x9a8a52, 0.35);
+            g.lineBetween(0, 16, S, 16);
+            g.lineBetween(0, 32, S, 32);
+            g.lineBetween(12 + v * 6, 0, 12 + v * 6, 16);
+            g.lineBetween(30 - v * 5, 16, 30 - v * 5, 32);
+            g.lineBetween(18 + v * 4, 32, 18 + v * 4, S);
+            g.fillStyle(0xe4d49a, 0.35);
+            for (let i = 0; i < 5; i++) g.fillCircle(r() * S, r() * S, 1.5);
+            break;
+          case 'globigerina':
+            g.fillStyle(0xe6d29a, 0.5);
+            for (let i = 0; i < 9; i++) g.fillCircle(r() * S, r() * S, 1 + r() * 2);
+            g.fillStyle(0xb99d5a, 0.28);
+            for (let i = 0; i < 6; i++) g.fillCircle(r() * S, r() * S, 1 + r() * 1.5);
+            break;
+          case 'coralline':
+            g.fillStyle(0x8f866a, 0.35);
+            for (let i = 0; i < 7; i++) g.fillEllipse(r() * S, r() * S, 3 + r() * 5, 2 + r() * 3);
+            g.lineStyle(1, 0x7a7158, 0.35);
+            g.lineBetween(r() * S, r() * S, r() * S, r() * S);
+            break;
+          case 'garigue':
+            g.fillStyle(0x5f7d3a, 0.75);
+            for (let i = 0; i < 6; i++) g.fillCircle(4 + r() * (S - 8), 4 + r() * (S - 8), 3 + r() * 4);
+            g.fillStyle(0xc9b6d8, 0.9);
+            for (let i = 0; i < 3; i++) g.fillCircle(r() * S, r() * S, 1.4);
+            g.fillStyle(0xe8d46a, 0.9);
+            g.fillCircle(r() * S, r() * S, 1.2);
+            break;
+          case 'terraced':
+            for (let i = 0; i < 3; i++) {
+              const y = 4 + i * 16 + v * 2;
+              g.fillStyle(0x6a6a52, 0.7);
+              g.fillRect(0, y, S, 3);
+              g.fillStyle(0xb7a56a, 0.4);
+              g.fillRect(0, y + 3, S, 2);
+              g.fillStyle(0x7e9a45, 0.5);
+              for (let j = 0; j < 5; j++) g.fillRect(2 + j * 9 + r() * 3, y + 7 + r() * 4, 3, 2);
+            }
+            break;
+          case 'wied':
+            g.fillStyle(0x547238, 0.75);
+            g.fillRect(0, 12 + v * 3, S, 22);
+            g.fillStyle(0xcdbb8c, 0.5);
+            for (let i = 0; i < 6; i++) g.fillCircle(r() * S, 18 + r() * 14, 1.4);
+            g.fillStyle(0xd68fb3, 0.9);
+            g.fillCircle(r() * S, 14 + r() * 18, 1.5);
+            break;
+          case 'cliff':
+            g.fillStyle(0x57534e, 0.55);
+            g.fillRect(4, S - 12, S - 8, 8);
+            g.fillStyle(0xa8a29e, 0.4);
+            g.fillRect(6, 6, S - 16, 6);
+            g.lineStyle(1.5, 0x44403c, 0.55);
+            for (let i = 0; i < 4; i++) {
+              const x = 6 + i * 11 + r() * 4;
+              g.lineBetween(x, 4, x + r() * 4 - 2, S - 4);
+            }
+            break;
+          case 'sand':
+            g.fillStyle(0xf7ecc6, 0.55);
+            for (let i = 0; i < 8; i++) g.fillCircle(r() * S, r() * S, 1 + r() * 2);
+            g.lineStyle(1, 0xd2bb86, 0.4);
+            g.lineBetween(4, 14 + v * 6, S - 4, 12 + v * 6);
+            break;
+          case 'salt_pan':
+            g.lineStyle(2, 0xa59f8a, 0.85);
+            g.strokeRect(3, 3, S - 6, S - 6);
+            g.lineBetween(3, S / 2, S - 3, S / 2);
+            g.lineBetween(S / 2 + v * 4 - 4, 3, S / 2 + v * 4 - 4, S - 3);
+            g.fillStyle(0xf7f4ee, 0.8);
+            g.fillRect(6, 6, 14, 14);
+            g.fillStyle(0xe8c9c9, 0.6);
+            g.fillRect(S / 2 + 4, S / 2 + 4, 14, 14);
+            break;
+          case 'water':
+            g.lineStyle(1.5, 0x38bdf8, 0.32);
+            g.lineBetween(6 + v * 3, 14, 30 + v * 3, 14);
+            g.lineBetween(14, 32 + v * 2, 40, 32 + v * 2);
+            g.fillStyle(0x0e5a82, 0.25);
+            g.fillCircle(r() * S, r() * S, 6);
+            break;
+          case 'temple_pad':
+            g.fillStyle(0xe6cf94, 0.7);
+            g.fillCircle(S / 2, S / 2, 17);
+            g.lineStyle(2, 0x92773d, 0.6);
+            g.strokeCircle(S / 2, S / 2, 17);
+            break;
+          default:
+            break;
+        }
+        g.generateTexture(key, S, S);
+        g.destroy();
+      }
+    }
   }
 
   private makeBuilderTexture(): void {

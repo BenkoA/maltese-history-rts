@@ -6,6 +6,7 @@ import {
   UNIT_COSTS,
 } from '../config/gameConfig';
 import { UI_STRINGS } from '../data/malteseLanguage';
+import { TERRAIN } from '../data/terrain';
 import { SaveManager } from '../services/SaveManager';
 import { FeedbackManager } from '../systems/FeedbackManager';
 import type { DifficultyMode, ResourceBag, TileKind, UnitKind } from '../types/game';
@@ -87,6 +88,8 @@ export class HudScene extends Phaser.Scene {
   private idlePillBg!: Phaser.GameObjects.Rectangle;
   private idlePillText!: Phaser.GameObjects.Text;
   private minimapGraphics!: Phaser.GameObjects.Graphics;
+  private minimapImage: Phaser.GameObjects.Image | null = null;
+  private minimapGridRef: TileKind[][] | null = null;
   private minimapBounds = { x: 0, y: 0, w: 84, h: 56 };
   private selectionTrayContainer!: Phaser.GameObjects.Container;
   private lastSelectedSignature = '';
@@ -125,6 +128,8 @@ export class HudScene extends Phaser.Scene {
   private buildLayout(): void {
     const { width, height } = this.scale;
     this.bottomButtonBounds = [];
+    this.minimapImage = null;
+    this.minimapGridRef = null;
     const isNarrow = width < 660;
 
     // Top Resource & Objective Bar (56px high)
@@ -562,28 +567,38 @@ export class HudScene extends Phaser.Scene {
     this.renderEdgeArrows(state.offscreenTargets ?? []);
   }
 
+  /** Bakes the terrain into one small texture the first time a map is seen (not every frame). */
+  private bakeMinimapTerrain(grid: TileKind[][]): void {
+    const { x, y, w, h } = this.minimapBounds;
+    const rows = grid.length;
+    const cols = grid[0]?.length ?? 1;
+    const cw = w / cols;
+    const ch = h / rows;
+    const g = this.make.graphics({ x: 0, y: 0 }, false);
+    for (let ty = 0; ty < rows; ty++) {
+      for (let tx = 0; tx < cols; tx++) {
+        g.fillStyle(TERRAIN[grid[ty][tx]].color, 1);
+        g.fillRect(tx * cw, ty * ch, cw + 0.5, ch + 0.5);
+      }
+    }
+    if (this.textures.exists('minimap_terrain')) this.textures.remove('minimap_terrain');
+    g.generateTexture('minimap_terrain', Math.ceil(w), Math.ceil(h));
+    g.destroy();
+    this.minimapImage?.destroy();
+    this.minimapImage = this.add
+      .image(x, y, 'minimap_terrain')
+      .setOrigin(0, 0)
+      .setDisplaySize(w, h)
+      .setDepth(12.5);
+    this.minimapGridRef = grid;
+  }
+
   private renderMinimap(mm: NonNullable<HudStatePayload['minimap']>): void {
     const g = this.minimapGraphics;
     const { x, y, w, h } = this.minimapBounds;
-    const rows = mm.grid.length;
-    const cols = mm.grid[0]?.length ?? 1;
-    const cw = w / cols;
-    const ch = h / rows;
+    if (this.minimapGridRef !== mm.grid) this.bakeMinimapTerrain(mm.grid);
 
     g.clear();
-    for (let ty = 0; ty < rows; ty++) {
-      for (let tx = 0; tx < cols; tx++) {
-        const tile = mm.grid[ty][tx];
-        let color = 0x5c7a38;
-        if (tile === 'water') color = 0x166996;
-        else if (tile === 'cliff') color = 0x78716c;
-        else if (tile === 'sand') color = 0xd6be84;
-        else if (tile === 'temple_pad') color = 0xe6b84c;
-        g.fillStyle(color, 1);
-        g.fillRect(x + tx * cw, y + ty * ch, cw + 0.5, ch + 0.5);
-      }
-    }
-
     for (const dot of mm.dots) {
       g.fillStyle(dot.color, 1);
       g.fillCircle(x + dot.nx * w, y + dot.ny * h, dot.radius);
